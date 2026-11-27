@@ -30,7 +30,25 @@ Modele i kombinacje języków mogą wymagać dostosowania. Nie sprawdzono prawdz
 
 ## Funkcje i ograniczenia
 
-Do 50 plików po 500 KB (UTF-8), sufiks przed rozszerzeniem, SRT/ASS/SSA/VTT. Kolejka trwała, automatyczny postęp, anulowanie pomiędzy partiami, ponawianie błędnych plików od początku (możliwe ponowne naliczenie kosztu), historia, pobieranie ZIP i edycja. Restart wznawia pliki od początku, nie od ostatniej partii. Jeden worker. Klucze zaszyfrowane w bazie, treść napisów nie jest szyfrowana na dysku. Retencja dotyczy zakończonych zadań, sprzątanie co minutę; usunięcie rekordu nie gwarantuje bezpiecznego wymazania kopii SQLite i backupów. Edycja sprawdza czy parser znajduje dialog, nie gwarantuje zachowania wszystkich czasów. Brak pełnego kontekstu między odcinkami, słowników, deduplikacji, resetowania haseł i pakietu Cloudron. Nie testowano przeglądarki ani Dockera. 
+Do 50 plików po 500 KB (UTF-8), sufiks przed rozszerzeniem, SRT/ASS/SSA/VTT. Kolejka trwała, automatyczny postęp, anulowanie pomiędzy partiami, ponawianie błędnych plików od początku (możliwe ponowne naliczenie kosztu), historia, pobieranie ZIP i edycja. Restart wznawia pliki od początku, nie od ostatniej partii. Jeden worker. Klucze zaszyfrowane w bazie, treść napisów nie jest szyfrowana na dysku. Retencja dotyczy zakończonych zadań, sprzątanie co minutę; usunięcie rekordu nie gwarantuje bezpiecznego wymazania kopii SQLite i backupów. Edycja sprawdza czy parser znajduje dialog, nie gwarantuje zachowania wszystkich czasów. Brak pełnego kontekstu między odcinkami, słowników, deduplikacji, resetowania haseł. Nie testowano przeglądarki ani Dockera. 
+
+## Cloudron
+
+Pliki pakietu: `CloudronManifest.json`, `Dockerfile.cloudron`, `cloudron/start.sh`, `cloudron/env.template`.
+
+Obraz buduje GitHub Actions (`.github/workflows/docker.yml`): push do `main` daje tag `edge`, tag `v1.0.0` daje tag `1.0.0` w `ghcr.io/gadziunet/subflow`.
+
+Instalacja ręczna z CLI:
+
+```sh
+cloudron install --image ghcr.io/gadziunet/subflow:edge --location subflow.example.com
+```
+
+Albo lokalny build: `cloudron build`, potem `cloudron install`.
+
+Przy pierwszym starcie `start.sh` tworzy `/app/data/env` z losowym `APP_SECRET` i hasłem admina. Hasło: Terminal aplikacji, `grep ADMIN_PASSWORD /app/data/env`. Klucze API wpisujesz w tym pliku i restartujesz aplikację. Zmienne ustawione przez `cloudron env set` mają pierwszeństwo przed plikiem. `SECURE_COOKIE=true` jest ustawiane zawsze (Cloudron daje HTTPS). Dane i baza SQLite są w `/app/data` i trafiają do backupu Cloudron.
+
+Za proxy Cloudron wszyscy klienci mają ten sam adres IP, więc limit logowania (20 prób na minutę) jest wspólny dla wszystkich.
 
 ## Testy
 
