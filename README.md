@@ -25,6 +25,7 @@ Google: włącz Cloud Translation API i billing, utwórz ograniczony klucz. http
 DeepL: klucz API Free lub Pro, DEEPL_FREE=false dla Pro. https://developers.deepl.com/
 OpenAI: klucz API oraz OPENAI_MODEL. https://platform.openai.com/docs/
 Gemini: klucz API oraz GEMINI_MODEL. https://ai.google.dev/gemini-api/docs
+Scaleway AI: klucz API (Secret Key) oraz SCALEWAY_MODEL; SCALEWAY_BASE_URL domyślnie https://api.scaleway.ai/v1 (API zgodne z OpenAI). https://www.scaleway.com/en/docs/generative-apis/
 LibreTranslate: tylko self-hosted, ustaw LIBRETRANSLATE_URL na zaufaną usługę dostępną z kontenera, opcjonalnie klucz. Silnik nie jest instalowany automatycznie. https://docs.libretranslate.com/
 Modele i kombinacje języków mogą wymagać dostosowania. Nie sprawdzono prawdziwych usług. Koszt rozlicza dostawca; limit znaków jest limitem aplikacji, nie gwarancją limitu kosztów. AI może popełnić błędy. Dialogi wysyłane do dostawcy. Nie przesyłaj danych, których nie masz prawa przetwarzać.
 

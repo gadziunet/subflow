@@ -1,4 +1,4 @@
-SubFlow tłumaczy pliki napisów (SRT, ASS, SSA, VTT) przez wybranego dostawcę: Google Translate, DeepL, OpenAI, Gemini albo własny LibreTranslate.
+SubFlow tłumaczy pliki napisów (SRT, ASS, SSA, VTT) przez wybranego dostawcę: Google Translate, DeepL, OpenAI, Gemini, Scaleway AI albo własny LibreTranslate.
 
 * do 50 plików naraz, kolejka zadań po stronie serwera
 * konta użytkowników, historia, edycja wyniku, eksport ZIP

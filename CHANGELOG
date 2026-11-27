@@ -1,3 +1,6 @@
+[1.0.4]
+* Nowy silnik: Scaleway AI (domyślny model qwen3.8-27b)
+
 [1.0.3]
 * Pole klucza API jest ukryte, gdy wybrany silnik ma klucz ustawiony na serwerze
 
