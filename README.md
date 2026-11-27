@@ -44,6 +44,8 @@ Instalacja ręczna z CLI:
 cloudron install --image ghcr.io/gadziunet/subflow:edge --location subflow.example.com
 ```
 
+Nowe wydanie: podbij wersję w `package.json` i `CloudronManifest.json`, dopisz sekcję `[x.y.z]` na górze `CHANGELOG`, zrób commit, potem `git tag vx.y.z && git push --tags`. Actions sprawdzi, czy tag zgadza się z wersją, zbuduje obraz `x.y.z` i utworzy wydanie na GitHubie z opisem z `CHANGELOG`.
+
 Albo lokalny build: `cloudron build`, potem `cloudron install`.
 
 Przy pierwszym starcie `start.sh` tworzy `/app/data/env` z losowym `APP_SECRET` i hasłem admina. Hasło: Terminal aplikacji, `grep ADMIN_PASSWORD /app/data/env`. Klucze API wpisujesz w tym pliku i restartujesz aplikację. Zmienne ustawione przez `cloudron env set` mają pierwszeństwo przed plikiem. `SECURE_COOKIE=true` jest ustawiane zawsze (Cloudron daje HTTPS). Dane i baza SQLite są w `/app/data` i trafiają do backupu Cloudron.
