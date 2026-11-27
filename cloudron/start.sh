@@ -6,7 +6,6 @@ ENV_FILE="$DATA/env"
 
 mkdir -p "$DATA"
 
-# Pierwsze uruchomienie: utwórz plik ustawień z losowym sekretem i hasłem admina
 if [[ ! -f "$ENV_FILE" ]]; then
     echo "==> Pierwsze uruchomienie, tworzę $ENV_FILE"
     secret=$(node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))")
@@ -15,7 +14,6 @@ if [[ ! -f "$ENV_FILE" ]]; then
     chmod 600 "$ENV_FILE"
 fi
 
-# Wczytaj ustawienia z pliku. Zmienne ustawione przez `cloudron env set` mają pierwszeństwo.
 while IFS= read -r line || [[ -n "$line" ]]; do
     [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
     [[ "$line" =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
@@ -25,7 +23,6 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     [[ -n "${!key+x}" ]] || export "$key=$val"
 done < "$ENV_FILE"
 
-# Cloudron zawsze serwuje aplikację przez HTTPS
 export DATA_DIR="$DATA" PORT=8080 SECURE_COOKIE=true
 
 chown -R node:node "$DATA"

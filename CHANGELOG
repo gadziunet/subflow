@@ -1,3 +1,7 @@
+[1.0.5]
+* Modele AI: przy złej liczbie linii w odpowiedzi porcja jest dzielona i tłumaczona ponownie
+* Dokładniejsze polecenie dla modeli AI (wymagana liczba linii)
+
 [1.0.4]
 * Nowy silnik: Scaleway AI (domyślny model qwen3.8-27b)
 
