@@ -1,2 +1,5 @@
+[1.0.1]
+* Poprawka: dodawanie kilku plików naraz (wcześniej dodawał się tylko pierwszy)
+
 [1.0.0]
 * Pierwsza wersja pakietu Cloudron
