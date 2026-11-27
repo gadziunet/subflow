@@ -36,7 +36,7 @@ Do 50 plików po 500 KB (UTF-8), sufiks przed rozszerzeniem, SRT/ASS/SSA/VTT. Ko
 
 Pliki pakietu: `CloudronManifest.json`, `Dockerfile.cloudron`, `cloudron/start.sh`, `cloudron/env.template`.
 
-Obraz buduje GitHub Actions (`.github/workflows/docker.yml`): push do `main` daje tag `edge`, tag `v1.0.0` daje tag `1.0.0` w `ghcr.io/gadziunet/subflow`.
+Obraz buduje GitHub Actions (`.github/workflows/docker.yml`): push do `main` daje tag `edge`, tag `1.0.0` lub `v1.0.0` daje tag `1.0.0` w `ghcr.io/gadziunet/subflow`.
 
 Instalacja ręczna z CLI:
 
@@ -44,7 +44,7 @@ Instalacja ręczna z CLI:
 cloudron install --image ghcr.io/gadziunet/subflow:edge --location subflow.example.com
 ```
 
-Nowe wydanie: podbij wersję w `package.json` i `CloudronManifest.json`, dopisz sekcję `[x.y.z]` na górze `CHANGELOG`, zrób commit, potem `git tag vx.y.z && git push --tags`. Actions sprawdzi, czy tag zgadza się z wersją, zbuduje obraz `x.y.z` i utworzy wydanie na GitHubie z opisem z `CHANGELOG`.
+Nowe wydanie: podbij wersję w `package.json` i `CloudronManifest.json`, dopisz sekcję `[x.y.z]` na górze `CHANGELOG`, zrób commit, potem `git tag x.y.z && git push --tags` (tag może być też z literą v, np. `v1.0.2`). Actions sprawdzi, czy tag zgadza się z wersją, zbuduje obraz `x.y.z` i utworzy wydanie na GitHubie z opisem z `CHANGELOG`.
 
 Albo lokalny build: `cloudron build`, potem `cloudron install`.
 
