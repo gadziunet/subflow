@@ -1,4 +1,4 @@
-# SubFlow 1.0.0 — wersja rozszerzona
+# SubFlow
 
 Node.js 22, SQLite, kolejka serwerowa (jeden proces i jeden worker), konta, historia, edycja, eksport ZIP, panel administratora. Nie wymaga instalowania paczek npm.
 

@@ -1,4 +1,5 @@
 [1.0.5]
+* Strona pokazuje aktualną wersję aplikacji
 * Modele AI: przy złej liczbie linii w odpowiedzi porcja jest dzielona i tłumaczona ponownie
 * Dokładniejsze polecenie dla modeli AI (wymagana liczba linii)
 
