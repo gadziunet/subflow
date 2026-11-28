@@ -73,8 +73,8 @@ Folderu danych nie trzeba przygotowywać. Kontener startuje jako root tylko na c
 2. **Docker → Add Container → Template → SubFlow**. Uzupełnij:
    - `APP_SECRET` — wynik `openssl rand -hex 32` (nie zmieniaj po instalacji),
    - `ADMIN_PASSWORD` — min. 12 znaków,
-   - opcjonalnie **Folder z filmami**, np. `/mnt/user/media/seriale` → `/media/seriale`, oraz `MEDIA_ROOTS=Seriale=/media/seriale`.
-     Kolejne foldery dodasz przyciskiem *Add another Path* i wpisem w `MEDIA_ROOTS` po przecinku.
+   - opcjonalnie **Folder z filmami**: cały udział, np. `/mnt/user/multimedia` (w kontenerze `/media`), oraz `MEDIA_ROOTS=Multimedia=/media`.
+     Inny udział dodasz przyciskiem *Add another Path* (np. `/mnt/user/anime` → `/anime`) i wpisem w `MEDIA_ROOTS` po przecinku: `Multimedia=/media,Anime=/anime`.
 3. **Apply**, potem *WebUI* z menu kontenera.
 
 Zapis napisów obok filmów wymaga prawa zapisu dla `99:100` — na udziałach Unraid jest to zwykle domyślne. Szablon nie był jeszcze testowany na prawdziwym Unraid.
