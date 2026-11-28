@@ -2,7 +2,7 @@
 
 Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę: Scaleway AI, OpenAI, dowolne API zgodne z OpenAI (np. Ollama), Gemini, DeepL, Google Cloud Translation albo własny LibreTranslate. Aplikacja do samodzielnego hostowania, dla jednego właściciela, z własnymi kluczami API.
 
-> **Status: 2.0.0-alpha.3.** Wersja rozwojowa (gałąź `v2`). Stabilna wersja to 1.0.7 na gałęzi `main`. Plan i stan prac: `CLAUDE.md`, `docs/v2/`.
+> **Status: 2.0.0-alpha.4.** Wersja rozwojowa (gałąź `v2`). Stabilna wersja to 1.0.7 na gałęzi `main`. Plan i stan prac: `CLAUDE.md`, `docs/v2/`.
 
 ## Co działa
 
@@ -15,6 +15,8 @@ Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę: Scaleway AI
 - Parametry modelu i własny prompt w panelu, zakładka Silnik, płatny test próbki.
 - Wykorzystanie API: tokeny i szacowany koszt według Twojego cennika.
 - Foldery z filmami: skan napisów osadzonych i obok pliku, statusy PL dla odcinków i folderów, dry run z wyceną, zapis napisów obok filmu bez nadpisywania czegokolwiek.
+- Edytor dialogów z wyszukiwaniem i zamianą, wersjami i walidacją; słowniki postaci i terminów; profile tłumaczeń; opcjonalna pamięć tłumaczeń.
+- Opcjonalne odświeżanie Emby po zapisie napisów (Ustawienia → Emby).
 - Interfejs po polsku i angielsku, motyw jasny, ciemny lub systemowy.
 - Jeden właściciel, bez rejestracji. Logowanie z ochroną CSRF i limitem prób.
 
@@ -62,6 +64,10 @@ Jak to działa:
 - **Zapis**: `Film.pl.srt` obok filmu, przez plik tymczasowy, bez nadpisywania. Jeśli plik o tej nazwie pojawi się w międzyczasie, nie zostanie ruszony, a wynik pobierzesz z historii. Pliki wideo i napisy źródłowe nigdy nie są zmieniane.
 - Napisy obrazkowe (PGS, VobSub) są pokazywane, ale nie da się ich tłumaczyć bez OCR.
 
+### Emby (opcjonalnie)
+
+Ustawienia → Emby: adres serwera, klucz API (Emby → Panel → Klucze API), test połączenia. Tryb „tylko zmienione pliki” wysyła do Emby ścieżkę nowego pliku napisów (`/Library/Media/Updated`), więc wymaga mapowania: ścieżka folderu w SubFlow → ta sama ścieżka widziana przez Emby (np. `/media/seriale` → `/mnt/media/seriale`). Bez mapowania odświeżana jest cała biblioteka (`/Library/Refresh`). Odświeżenie może być automatyczne po zapisie albo ręczne przyciskiem w zakładce Foldery.
+
 ### Dane i kopia zapasowa
 
 Baza SQLite jest w wolumenie `subflow-data` (w kontenerze `/data`). Kopię najprościej zrobić przy zatrzymanej aplikacji:
@@ -97,10 +103,11 @@ docker compose stop
 
 ## Ograniczenia tej wersji
 
-- Brak słowników, profili tłumaczeń, dry run z wyceną przed startem i limitów budżetu w walucie. Limit dzienny liczy znaki dialogów.
+- Brak limitów budżetu w walucie (jest dzienny limit znaków i szacunek kosztu przed tłumaczeniem z folderów).
+- Słowniki działają tylko z modelami AI; DeepL, Google i LibreTranslate je pomijają.
 - Restart w trakcie zapytania może powtórzyć jedną partię (i jej koszt) — zapisane partie nie są powtarzane.
 - Postęp odświeżany co 2 s (bez SSE).
-- Integracja z Emby, słowniki i profile tłumaczeń są zaplanowane na kolejne etapy.
+- Integracja z Emby sprawdzona tylko na symulowanym serwerze.
 - Język osadzonych napisów jest brany z metadanych pliku (bez analizy treści); napisy bez kodu języka mają status „Niepewne”.
 - Obraz Docker z gałęzi `v2` nie był testowany na prawdziwym hoście (CI buduje obraz, testy działają na Node 24).
 

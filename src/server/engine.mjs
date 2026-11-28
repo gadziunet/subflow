@@ -39,7 +39,7 @@ export function planBatches(units, engine) {
 const defaultSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 export async function translateUnits({units, plan, engine, call, onCall = () => {}, loadBatch = () => null, saveBatch = () => {},
-  shouldStop = () => null, onProgress = () => {}, sleep = defaultSleep, random = Math.random}) {
+  shouldStop = () => null, onProgress = () => {}, sleep = defaultSleep, random = Math.random, memory = null, onMemoryHit = () => {}}) {
   const byId = new Map(units.map(u => [u.id, u]));
   const order = new Map(units.map((u, i) => [u.id, i]));
   const done = new Map();
@@ -172,10 +172,22 @@ export async function translateUnits({units, plan, engine, call, onCall = () => 
     }
     checkStop();
     const batchUnits = ids.map(id => byId.get(id));
+    const remembered = new Map();
+    if (memory) {
+      for (const unit of batchUnits) {
+        const hit = memory.lookup(unit);
+        const ok = hit === null ? null : checkTranslation(unit, hit);
+        if (ok !== null) remembered.set(unit.id, ok);
+      }
+      if (remembered.size) onMemoryHit(remembered.size);
+    }
+    const pending = batchUnits.filter(u => !remembered.has(u.id));
     const budget = {calls: 0, max: 10 + batchUnits.length * 3 + engine.retries * 4};
-    const result = await solveBatch(batchUnits, contextFor(ids[0]), budget);
+    const result = pending.length ? await solveBatch(pending, contextFor(ids[0]), budget) : new Map();
+    for (const [id, text] of remembered) result.set(id, text);
     const plain = Object.fromEntries(ids.map(id => [id, result.get(id)]));
     saveBatch(idx, plain, {calls: budget.calls});
+    if (memory) for (const unit of pending) memory.store(unit, plain[unit.id]);
     for (const id of ids) done.set(id, plain[id]);
     doneUnits += ids.length;
     onProgress(doneUnits, units.length);

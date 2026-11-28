@@ -3,7 +3,7 @@ import {Router, readJson, fail} from './http.mjs';
 import {parse, checkTranslation, rebuild} from './subtitles.mjs';
 import {providerTypes, testConnection, translateBatch, ProviderError, PARAMS, DEFAULT_PROMPT} from './providers.mjs';
 
-export function createRoutes({config, auth, settings, connections, queue, archive, usage, media}) {
+export function createRoutes({config, auth, settings, connections, queue, archive, usage, media, glossaries, profiles, memory, editor, emby}) {
   const r = new Router();
   const open = {public: true};
 
@@ -90,11 +90,7 @@ export function createRoutes({config, auth, settings, connections, queue, archiv
   r.add('POST', '/api/jobs/:id/retry', ({session, params}) => (queue.retry(session.id, params.id), {ok: true}));
   r.add('DELETE', '/api/jobs/:id', ({session, params}) => (queue.remove(session.id, params.id), {ok: true}));
   r.add('GET', '/api/jobs/:id/files/:fileId', ({session, params}) => queue.readFileResult(session.id, params.id, params.fileId));
-  r.add('PUT', '/api/jobs/:id/files/:fileId', async ({req, session, params}) => {
-    const b = await readJson(req);
-    queue.editFile(session.id, params.id, params.fileId, b.text);
-    return {ok: true};
-  });
+  r.add('PUT', '/api/jobs/:id/files/:fileId', async ({req, session, params}) => editor.saveRaw(session.id, params.id, params.fileId, (await readJson(req)).text));
 
   r.add('GET', '/api/changelog', () => {
     try {
@@ -132,6 +128,36 @@ export function createRoutes({config, auth, settings, connections, queue, archiv
   r.add('POST', '/api/media/plans/:id/confirm', async ({res, session, params}) => {
     res.statusCode = 201;
     return media.confirm(session.id, params.id);
+  });
+
+  r.add('GET', '/api/glossaries', () => glossaries.list());
+  r.add('POST', '/api/glossaries', async ({req}) => glossaries.create(await readJson(req, 8192)));
+  r.add('GET', '/api/glossaries/:id', ({params}) => glossaries.get(params.id));
+  r.add('PATCH', '/api/glossaries/:id', async ({req, params}) => glossaries.update(params.id, await readJson(req, 8192)));
+  r.add('DELETE', '/api/glossaries/:id', ({params}) => (glossaries.remove(params.id), {ok: true}));
+  r.add('POST', '/api/glossaries/:id/entries', async ({req, params}) => glossaries.addEntry(params.id, await readJson(req, 8192)));
+  r.add('PATCH', '/api/glossaries/:id/entries/:entryId', async ({req, params}) => glossaries.updateEntry(params.id, params.entryId, await readJson(req, 8192)));
+  r.add('DELETE', '/api/glossaries/:id/entries/:entryId', ({params}) => glossaries.removeEntry(params.id, params.entryId));
+
+  r.add('GET', '/api/profiles', () => ({profiles: profiles.list(), presets: profiles.presets()}));
+  r.add('POST', '/api/profiles', async ({req}) => profiles.create(await readJson(req, 65536)));
+  r.add('PATCH', '/api/profiles/:id', async ({req, params}) => profiles.update(params.id, await readJson(req, 65536)));
+  r.add('DELETE', '/api/profiles/:id', ({params}) => (profiles.remove(params.id), {ok: true}));
+
+  r.add('GET', '/api/memory', () => memory.stats());
+  r.add('DELETE', '/api/memory', () => ({removed: memory.clear()}));
+
+  r.add('GET', '/api/jobs/:id/files/:fileId/units', ({session, params}) => editor.units(session.id, params.id, params.fileId));
+  r.add('PUT', '/api/jobs/:id/files/:fileId/units', async ({req, session, params}) => editor.saveUnits(session.id, params.id, params.fileId, (await readJson(req)).changes));
+  r.add('GET', '/api/jobs/:id/files/:fileId/versions', ({session, params}) => editor.versions(session.id, params.id, params.fileId));
+  r.add('POST', '/api/jobs/:id/files/:fileId/versions/:versionId/restore', ({session, params}) => editor.restore(session.id, params.id, params.fileId, params.versionId));
+
+  r.add('GET', '/api/emby', () => emby.view());
+  r.add('PATCH', '/api/emby', async ({req}) => emby.update(await readJson(req, 16384)));
+  r.add('POST', '/api/emby/test', () => emby.test());
+  r.add('POST', '/api/emby/refresh', async ({req}) => {
+    const b = await readJson(req, 16384);
+    return emby.refresh(b.root, Array.isArray(b.paths) ? b.paths.filter(p => typeof p === 'string').slice(0, 200) : []);
   });
 
   r.add('GET', '/api/archive', () => archive.list());

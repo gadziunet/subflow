@@ -2,7 +2,7 @@ import {api, state} from '../api.mjs';
 import {h, clear, fill, field, select, formatDate, formatNumber} from '../dom.mjs';
 import {t, errorText, language, languageName, LANGUAGE_CODES} from '../i18n.mjs';
 
-const view = {rootId: null, path: '', recursive: true, filter: 'all', checked: new Set(), picks: new Map(), touched: new Set(), suffix: null, target: null, connectionId: null};
+const view = {rootId: null, path: '', recursive: true, filter: 'all', checked: new Set(), picks: new Map(), touched: new Set(), suffix: null, target: null, connectionId: null, profileId: '', glossaryId: ''};
 const FILTERS = ['all', 'missing', 'has', 'forced', 'unknown', 'nosource'];
 const fmt = n => formatNumber(n ?? 0, language());
 
@@ -68,7 +68,7 @@ export function render(container) {
       view.recursive = e.target.checked;
       loadItems().catch(fail);
     }});
-    fill(browser, 
+    fill(browser,
       h('h2', {id: 'm-browse'}, t('media.folders')),
       roots.length > 1 ? field(t('media.root'), select(roots.map(r => [r.id, r.name]), view.rootId, {onchange: e => { view.rootId = e.target.value; go(''); }})) : null,
       h('nav', {class: 'crumbs', 'aria-label': t('media.path')}, crumbs),
@@ -78,7 +78,15 @@ export function render(container) {
       h('div', {class: 'actions'},
         h('label', {class: 'check'}, recursive, t('media.recursive')),
         scanButton,
-        view.checked.size ? h('button', {onclick: () => { view.checked.clear(); loadBrowser().catch(fail); }}, t('media.clearSelection')) : null),
+        view.checked.size ? h('button', {onclick: () => { view.checked.clear(); loadBrowser().catch(fail); }}, t('media.clearSelection')) : null,
+        emby?.enabled ? h('button', {id: 'emby-refresh', onclick: async () => {
+          try {
+            const r = await api('POST', '/api/emby/refresh', {root: view.rootId, paths: [view.path || '.']});
+            status.textContent = r.ok ? t('emby.refreshed', {mode: t(r.mode === 'path' ? 'emby.modePath' : 'emby.modeFull')}) : t('emby.refreshFailed') + ' ' + (r.message || '');
+          } catch (e) {
+            fail(e);
+          }
+        }}, t('emby.refreshFolder')) : null),
       h('p', {class: 'muted'}, t('media.scanHint')));
     updateScanButton();
   }
@@ -156,7 +164,7 @@ export function render(container) {
         h('td', {}, source));
     });
     const last = items.reduce((m, it) => Math.max(m, it.scanned || 0), 0);
-    fill(results, 
+    fill(results,
       h('h2', {id: 'm-items'}, t('media.items')),
       items.length ? h('p', {class: 'muted'}, t('media.stale', {date: formatDate(last, language())})) : null,
       items.length ? chips : null,
@@ -170,10 +178,13 @@ export function render(container) {
   function updatePlanButton() {
     const n = selectedItems().length;
     planButton.textContent = t('media.dryRun', {n});
-    planButton.disabled = !n || !view.connectionId;
+    planButton.disabled = !n || (!view.connectionId && !view.profileId);
   }
 
   let connections = [];
+  let profiles = [];
+  let glossaries = [];
+  let emby = null;
   function renderPlanForm() {
     view.target ??= state.settings.target === 'auto' ? 'pl' : state.settings.target;
     view.suffix ??= '.' + view.target;
@@ -185,9 +196,25 @@ export function render(container) {
     preview.textContent = 'Show.S01E01' + view.suffix + '.srt';
     planButton.onclick = () => runPlan().catch(fail);
     updatePlanButton();
-    fill(planBox, 
+    const providerField = field(t('translate.provider'), provider);
+    providerField.hidden = !!view.profileId;
+    const profile = select([['', t('profiles.none')], ...profiles.map(p => [p.id, p.name])], view.profileId, {id: 'm-profile', onchange: e => {
+      view.profileId = e.target.value;
+      const p = profiles.find(x => x.id === view.profileId);
+      if (p) {
+        view.target = p.target;
+        view.suffix = p.suffix;
+        if (p.glossaryId) view.glossaryId = p.glossaryId;
+      }
+      renderPlanForm();
+    }});
+    const glossary = select([['', t('profiles.noGlossary')], ...glossaries.map(g => [g.id, g.name])], view.glossaryId, {id: 'm-glossary', onchange: e => { view.glossaryId = e.target.value; }});
+    fill(planBox,
       h('h2', {id: 'm-plan'}, t('media.translate')),
-      h('div', {class: 'grid'}, field(t('translate.provider'), provider), field(t('translate.target'), target), field(t('translate.suffix'), suffix), field(t('translate.preview'), preview)),
+      h('div', {class: 'grid'},
+        profiles.length ? field(t('profiles.profile'), profile) : null,
+        glossaries.length ? field(t('nav.glossaries'), glossary) : null,
+        providerField, field(t('translate.target'), target), field(t('translate.suffix'), suffix), field(t('translate.preview'), preview)),
       h('p', {class: 'muted'}, t('media.dryRunHint')),
       h('div', {class: 'actions'}, planButton),
       h('div', {id: 'plan-result'}));
@@ -200,7 +227,7 @@ export function render(container) {
     fill(box, h('p', {class: 'muted'}, t('media.preparing')));
     try {
       const p = await api('POST', '/api/media/plans', {
-        connectionId: view.connectionId, source: 'en', target: view.target, suffix: view.suffix,
+        connectionId: view.connectionId, profileId: view.profileId || undefined, glossaryId: view.glossaryId || undefined, source: 'en', target: view.target, suffix: view.suffix,
         items: selectedItems().map(it => ({itemId: it.id, trackId: view.picks.get(it.id)})),
       });
       renderPlan(box, p);
@@ -229,7 +256,7 @@ export function render(container) {
         confirmButton.disabled = false;
       }
     }}, t('media.confirm', {n: p.files}));
-    fill(box, 
+    fill(box,
       h('h3', {}, t('media.planTitle')),
       h('ul', {}, lines.map(l => h('li', {}, l))),
       !p.dailyLimit.fits ? h('p', {class: 'error'}, t('media.overLimit')) : null,
@@ -265,8 +292,13 @@ export function render(container) {
       view.rootId = roots[0].id;
       view.path = '';
     }
-    const prov = await api('GET', '/api/providers');
+    const [prov, pr, gl, em] = await Promise.all([api('GET', '/api/providers'), api('GET', '/api/profiles'), api('GET', '/api/glossaries'), api('GET', '/api/emby')]);
     connections = prov.connections.filter(c => c.active);
+    profiles = pr.profiles;
+    glossaries = gl;
+    emby = em;
+    if (!profiles.some(p => p.id === view.profileId)) view.profileId = '';
+    if (!glossaries.some(g => g.id === view.glossaryId)) view.glossaryId = '';
     if (!connections.some(c => c.id === view.connectionId)) view.connectionId = connections[0]?.id || null;
     await loadBrowser();
     await loadItems();

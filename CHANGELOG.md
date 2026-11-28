@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.0-alpha.4]
+- Edytor: dialogi w tabeli z czasami tylko do odczytu, wyszukiwanie i zamiana, zapis wersji (ostatnie 20) i przywracanie, walidacja przed zapisem (czasy, liczba dialogów, puste dialogi, ostrzeżenia o znacznikach)
+- Słowniki dla seriali i projektów: postacie z płcią, preferowane formy, terminy; model AI dostaje tylko pasujące hasła
+- Profile tłumaczeń: dostawca, model, języki, sufiks, słownik, prompt i ustawienia silnika; propozycje Ekonomiczny / Standard / Wysoka jakość; kopia profilu w zadaniu
+- Pamięć tłumaczeń (opcjonalna): ponowne użycie dialogów przy tym samym kontekście, modelu, promptie i słowniku
+- Integracja z Emby (opcjonalna): klucz szyfrowany, test połączenia, odświeżenie zmienionych plików z mapowaniem ścieżek albo całej biblioteki, ręcznie lub po zapisie
+- Migracja bazy 4 -> 5 z automatyczną kopią
+
 ## [2.0.0-alpha.3]
 - Nowy widok Foldery: przeglądanie udostępnionych folderów (MEDIA_ROOTS), zaznaczanie wielu folderów i filmów, ręczne skanowanie z podfolderami lub bez
 - Wykrywanie napisów osadzonych (ffprobe: MKV, MP4) i zewnętrznych (.en, .eng, .english, .pl, .pol, .polish, [PL], forced, SDH), lokalne rozpoznawanie języka z treści, zgadywanie Windows-1250

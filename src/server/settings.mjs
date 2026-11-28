@@ -10,6 +10,7 @@ export function createSettings(db, config) {
     general: {language: 'pl', theme: 'system', source: 'en', target: 'pl', suffix: '.PL', encoding: ''},
     limits: {dailyChars: config.defaults.dailyChars, retentionHours: config.defaults.retentionHours},
     engine: {...ENGINE_DEFAULTS},
+    memory: {enabled: false},
   };
 
   const validators = {
@@ -28,6 +29,9 @@ export function createSettings(db, config) {
     limits(v) {
       if (!Number.isInteger(v.dailyChars) || v.dailyChars < 1 || v.dailyChars > 1e12) throw fail(400, 'Invalid daily limit');
       if (!Number.isInteger(v.retentionHours) || v.retentionHours < 1 || v.retentionHours > 24 * 365) throw fail(400, 'Invalid retention');
+    },
+    memory(v) {
+      if (typeof v.enabled !== 'boolean') throw fail(400, 'Invalid memory setting');
     },
     engine(v) {
       for (const [key, [min, max]] of Object.entries(ENGINE_LIMITS)) {

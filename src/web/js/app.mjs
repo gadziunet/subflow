@@ -6,8 +6,10 @@ import * as historyView from './views/history.mjs';
 import * as settingsView from './views/settings.mjs';
 import * as usageView from './views/usage.mjs';
 import * as mediaView from './views/media.mjs';
+import * as editorView from './views/editor.mjs';
+import * as glossariesView from './views/glossaries.mjs';
 
-const views = {translate: translateView, media: mediaView, history: historyView, usage: usageView, settings: settingsView};
+const views = {translate: translateView, media: mediaView, history: historyView, editor: editorView, glossaries: glossariesView, usage: usageView, settings: settingsView};
 const root = document.getElementById('app');
 let cleanup = null;
 
@@ -70,7 +72,8 @@ function render() {
     h('nav', {'aria-label': t('nav.label')},
       navLink('translate', t('nav.translate'), name),
       navLink('media', t('nav.media'), name),
-      navLink('history', t('nav.history'), name),
+      navLink('history', t('nav.history'), name === 'editor' ? 'history' : name),
+      navLink('glossaries', t('nav.glossaries'), name),
       navLink('usage', t('nav.usage'), name),
       navLink('settings', t('nav.settings'), name)),
     h('button', {class: 'link', id: 'logout', onclick: async () => {

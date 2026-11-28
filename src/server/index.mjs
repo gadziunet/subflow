@@ -9,6 +9,11 @@ import {createQueue} from './queue.mjs';
 import {createArchive} from './archive.mjs';
 import {createUsage} from './usage.mjs';
 import {createMedia} from './media/index.mjs';
+import {createGlossaries} from './glossaries.mjs';
+import {createProfiles} from './profiles.mjs';
+import {createMemory} from './memory.mjs';
+import {createEditor} from './editor.mjs';
+import {createEmby} from './emby.mjs';
 import {createRoutes, handleApi} from './routes.mjs';
 import {sendJson, securityHeaders, serveStatic} from './http.mjs';
 
@@ -21,9 +26,15 @@ const auth = createAuth(db, config);
 const settings = createSettings(db, config);
 const connections = createConnections(db, sealer, settings);
 const usage = createUsage(db, settings);
-const queue = createQueue(db, {config, sealer, settings, connections, usage, log});
+const glossaries = createGlossaries(db);
+const profiles = createProfiles(db, {connections, glossaries});
+const memory = createMemory(db, settings);
+const queue = createQueue(db, {config, sealer, settings, connections, usage, log, profiles, glossaries, memory});
+const editor = createEditor(db, {queue, config});
 const archive = createArchive(db);
-const media = createMedia(db, {settings, connections, usage, queue, config, log});
+let emby;
+const media = createMedia(db, {settings, connections, usage, queue, config, log, profiles, onWritten: (rootId, rel) => emby.afterWrite(rootId, rel)});
+emby = createEmby({settings, sealer, roots: () => media.roots(), log});
 queue.hooks.afterComplete = (file, result) => media.afterComplete(file, result);
 if (media.roots().length) log(`Media folders: ${media.roots().map(r => r.name).join(', ')}`);
 
@@ -31,7 +42,7 @@ if (auth.bootstrapOwner()) log(`Owner account created: ${config.adminUser}`);
 const seeded = connections.seedFromEnv(log);
 if (seeded) log(`Provider connections imported from env: ${seeded}`);
 
-const router = createRoutes({config, auth, settings, connections, queue, archive, usage, media});
+const router = createRoutes({config, auth, settings, connections, queue, archive, usage, media, glossaries, profiles, memory, editor, emby});
 queue.start(() => auth.owner()?.id);
 setInterval(() => auth.cleanup(), 60000).unref();
 

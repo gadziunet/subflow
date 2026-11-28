@@ -4,12 +4,13 @@ import {transaction} from './db.mjs';
 import {translateBatch, providerTypes} from './providers.mjs';
 import {parse, rebuild, verifyRebuilt, outputName, countChars} from './subtitles.mjs';
 import {translateUnits, planBatches, StopError} from './engine.mjs';
+import {relevantEntries} from './glossaries.mjs';
 
 const LANG = /^(auto|[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?)$/;
 const LEGACY_TYPES = {Google: 'google', DeepL: 'deepl', OpenAI: 'openai', Gemini: 'gemini', Scaleway: 'scaleway', LibreTranslate: 'libretranslate'};
 const extOf = name => name.split('.').at(-1).toLowerCase();
 
-export function createQueue(db, {config, sealer, settings, connections, usage, log = console.log, sleep, afterComplete = async () => {}}) {
+export function createQueue(db, {config, sealer, settings, connections, usage, log = console.log, sleep, afterComplete = async () => {}, profiles = null, glossaries = null, memory = null}) {
   const running = new Set();
   const hooks = {afterComplete};
 
@@ -60,7 +61,14 @@ export function createQueue(db, {config, sealer, settings, connections, usage, l
         plan,
         engine,
         sleep,
-        call: req => translateBatch(conn, conn.options, {...req, source: snapshot.source, target: snapshot.target}),
+        memory: memory?.binder(snapshot, parsed.units, engine) || null,
+        call: req => {
+          const glossary = providerTypes[conn.type]?.kind === 'llm'
+            ? relevantEntries(snapshot.glossary?.entries, [...req.items.map(i => i.text), ...req.context.map(c => c.source)])
+              .map(({kind, term, translation, gender, notes}) => ({term, translation, ...(kind === 'character' && gender ? {gender} : {}), ...(notes ? {notes} : {})}))
+            : [];
+          return translateBatch(conn, conn.options, {...req, glossary, source: snapshot.source, target: snapshot.target});
+        },
         onCall: ({usage: u, ok, acceptedChars}) => usage.record({
           uid: file.uid, job: file.job, provider: conn.type, model: conn.model || null, ok, chars: acceptedChars, usage: u,
         }),
@@ -165,7 +173,17 @@ export function createQueue(db, {config, sealer, settings, connections, usage, l
   }
 
   function createJob(uid, body, {maxBytes = config.maxFileBytes} = {}) {
-    const b = body || {};
+    let b = {...(body || {})};
+    let profile = null;
+    if (typeof b.profileId === 'string' && b.profileId && profiles) {
+      try {
+        profile = profiles.get(b.profileId);
+      } catch {
+        throw fail(400, 'Unknown profile');
+      }
+      b = {...b, connectionId: profile.connectionId, source: b.source || profile.source, target: b.target || profile.target,
+        suffix: typeof b.suffix === 'string' ? b.suffix : profile.suffix, glossaryId: b.glossaryId ?? profile.glossaryId};
+    }
     if (typeof b.connectionId !== 'string') throw fail(400, 'Choose a provider');
     let conn;
     try {
@@ -197,10 +215,20 @@ export function createQueue(db, {config, sealer, settings, connections, usage, l
     if (usage.charsToday(uid) + usage.pendingChars(uid) + total > limit) throw fail(429, 'Daily character limit exceeded');
 
     const id = newId();
+    let glossary = null;
+    if (typeof b.glossaryId === 'string' && b.glossaryId && glossaries) {
+      try {
+        glossary = glossaries.snapshot(b.glossaryId);
+      } catch {
+        throw fail(400, 'Unknown glossary');
+      }
+    }
+    const hasOptions = profile && Object.keys(profile.options || {}).length;
     const snapshot = {
-      connectionId: conn.id, provider: conn.type, providerName: conn.name, model: conn.model,
-      options: conn.options, engine: settings.get('engine'),
+      connectionId: conn.id, provider: conn.type, providerName: conn.name, model: profile?.model || conn.model,
+      options: hasOptions ? profile.options : conn.options, engine: {...settings.get('engine'), ...(profile?.engine || {})},
       source: b.source, target: b.target, suffix: b.suffix, media: items.some(i => i.media),
+      profileId: profile?.id || null, profileName: profile?.name || null, glossary,
     };
     transaction(db, () => {
       db.prepare('INSERT INTO jobs(id,uid,created,settings,connection_id) VALUES(?,?,?,?,?)').run(id, uid, Date.now(), JSON.stringify(snapshot), conn.id);

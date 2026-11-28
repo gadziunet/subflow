@@ -3,7 +3,7 @@ import {h, clear, fill, field, select, formatNumber} from '../dom.mjs';
 import {t, errorText, languageName, language, LANGUAGE_CODES} from '../i18n.mjs';
 import {ENCODINGS} from '../files.mjs';
 
-const TABS = ['general', 'providers', 'engine', 'limits', 'security', 'archive', 'about'];
+const TABS = ['general', 'providers', 'profiles', 'engine', 'emby', 'limits', 'security', 'archive', 'about'];
 
 function statusLine() {
   return h('p', {class: 'status', role: 'status', 'aria-live': 'polite'});
@@ -88,7 +88,7 @@ function providerForm(types, conn, onDone, meta) {
     const {inputs, rows} = paramFields(info, meta.params, conn ? options : info.defaults);
     paramInputs = inputs;
     const llm = info.kind === 'llm';
-    fill(advanced, 
+    fill(advanced,
       h('summary', {}, llm ? t('params.titleLlm') : t('params.titleMt')),
       h('div', {class: 'grid'}, rows),
       llm ? field(t('params.prompt'), prompt, t('params.promptHint')) : null,
@@ -231,6 +231,124 @@ async function engineTab(panel) {
       engine: Object.fromEntries(Object.entries(inputs).map(([k, input]) => [k, Number(input.value)])),
     }))}, t('common.save'))),
     status);
+  const mem = await api('GET', '/api/memory');
+  const memStatus = statusLine();
+  const memBox = h('input', {type: 'checkbox', id: 'mem-enabled', checked: mem.enabled});
+  panel.append(
+    h('h3', {}, t('memory.title')),
+    h('p', {class: 'muted'}, t('memory.intro')),
+    h('label', {class: 'check'}, memBox, t('memory.enable')),
+    h('p', {}, t('memory.stats', {entries: formatNumber(mem.entries, language()), hits: formatNumber(mem.hits, language())})),
+    h('div', {class: 'actions'},
+      h('button', {class: 'primary', id: 'save-memory', onclick: () => save(memStatus, () => api('PATCH', '/api/settings', {memory: {enabled: memBox.checked}}))}, t('common.save')),
+      h('button', {class: 'danger', onclick: () => {
+        if (!confirm(t('memory.confirmClear'))) return;
+        save(memStatus, () => api('DELETE', '/api/memory'), t('memory.cleared'));
+      }}, t('memory.clear'))),
+    memStatus);
+}
+
+async function profilesTab(panel) {
+  const [data, prov, gl] = await Promise.all([api('GET', '/api/profiles'), api('GET', '/api/providers'), api('GET', '/api/glossaries')]);
+  const reload = async () => {
+    clear(panel);
+    await profilesTab(panel);
+  };
+  panel.append(h('p', {class: 'muted'}, t('profiles.intro')));
+  if (!prov.connections.length) {
+    panel.append(h('p', {class: 'notice'}, t('translate.noProviders'), ' ', h('a', {href: '#/settings/providers'}, t('translate.addProvider'))));
+    return;
+  }
+  const form = p => {
+    const status = statusLine();
+    const name = h('input', {value: p?.name || '', maxlength: 60, class: 'pf-name'});
+    const conn = select(prov.connections.map(c => [c.id, c.model ? `${c.name} · ${c.model}` : c.name]), p?.connectionId || prov.connections[0].id, {class: 'pf-conn'});
+    const model = h('input', {value: p?.model || '', maxlength: 200, placeholder: t('profiles.modelFromProvider')});
+    const langs = LANGUAGE_CODES.map(c => [c, languageName(c)]);
+    const source = select(langs, p?.source || 'en');
+    const target = select(langs.filter(([c]) => c !== 'auto'), p?.target || 'pl');
+    const suffix = h('input', {value: p?.suffix || '.pl', maxlength: 80});
+    const glossary = select([['', t('profiles.noGlossary')], ...gl.map(g => [g.id, g.name])], p?.glossaryId || '');
+    const temperature = h('input', {type: 'number', step: 0.05, min: 0, max: 2, value: p?.options?.temperature ?? '', placeholder: t('params.unset')});
+    const prompt = h('textarea', {rows: 3, class: 'prompt', placeholder: t('profiles.promptFromProvider')});
+    prompt.value = p?.options?.prompt || '';
+    const eng = {};
+    for (const k of ['batchSize', 'context', 'retries']) eng[k] = h('input', {type: 'number', step: 1, value: p?.engine?.[k] ?? '', placeholder: t('profiles.engineDefault')});
+    const presetButtons = data.presets.map(pr => h('button', {type: 'button', class: 'chip', onclick: () => {
+      for (const k of Object.keys(eng)) eng[k].value = pr.engine[k] ?? '';
+      temperature.value = pr.options.temperature ?? '';
+      if (!name.value) name.value = t('profiles.preset.' + pr.key);
+    }}, t('profiles.preset.' + pr.key)));
+    return h('form', {class: 'provider-form', onsubmit: e => {
+      e.preventDefault();
+      save(status, async () => {
+        const body = {
+          name: name.value, connectionId: conn.value, model: model.value, source: source.value, target: target.value, suffix: suffix.value,
+          glossaryId: glossary.value || null,
+          options: {...(temperature.value !== '' ? {temperature: Number(temperature.value)} : {}), prompt: prompt.value},
+          engine: Object.fromEntries(Object.entries(eng).filter(([, i]) => i.value !== '').map(([k, i]) => [k, Number(i.value)])),
+        };
+        if (p) await api('PATCH', '/api/profiles/' + p.id, body);
+        else await api('POST', '/api/profiles', body);
+        await reload();
+      });
+    }},
+    p ? null : h('div', {class: 'chips'}, h('span', {class: 'muted'}, t('profiles.presets')), presetButtons),
+    h('div', {class: 'grid'},
+      field(t('profiles.name'), name), field(t('translate.provider'), conn), field(t('providers.model'), model, t('profiles.modelHint')),
+      field(t('nav.glossaries'), glossary), field(t('translate.source'), source), field(t('translate.target'), target),
+      field(t('translate.suffix'), suffix), field(t('params.temperature'), temperature),
+      field(t('engine.batchSize'), eng.batchSize), field(t('engine.context'), eng.context), field(t('engine.retries'), eng.retries)),
+    field(t('params.prompt'), prompt),
+    h('p', {class: 'muted'}, t('profiles.presetNote')),
+    h('div', {class: 'actions'},
+      h('button', {class: 'primary', type: 'submit'}, p ? t('common.save') : t('profiles.add')),
+      p ? h('button', {type: 'button', class: 'danger', onclick: () => {
+        if (!confirm(t('profiles.confirmDelete', {name: p.name}))) return;
+        save(status, async () => { await api('DELETE', '/api/profiles/' + p.id); await reload(); });
+      }}, t('common.delete')) : null),
+    status);
+  };
+  for (const p of data.profiles) panel.append(h('details', {class: 'provider'}, h('summary', {}, h('strong', {}, p.name)), form(p)));
+  panel.append(h('details', {class: 'provider', open: !data.profiles.length}, h('summary', {}, h('strong', {}, t('profiles.new'))), form(null)));
+}
+
+async function embyTab(panel) {
+  const e = await api('GET', '/api/emby');
+  const status = statusLine();
+  const testBox = h('div', {class: 'test-result', 'aria-live': 'polite'});
+  const enabled = h('input', {type: 'checkbox', id: 'emby-enabled', checked: e.enabled});
+  const url = h('input', {id: 'emby-url', type: 'url', value: e.url, placeholder: 'http://192.168.1.10:8096'});
+  const key = h('input', {id: 'emby-key', type: 'password', autocomplete: 'off', placeholder: e.hasKey ? t('providers.keyKeep', {hint: e.keyHint}) : ''});
+  const mode = select([['path', t('emby.modePath')], ['full', t('emby.modeFull')]], e.mode, {id: 'emby-mode'});
+  const after = h('input', {type: 'checkbox', id: 'emby-after', checked: e.refreshAfterSave});
+  const maps = Object.fromEntries(e.roots.map(r => [r.id, h('input', {value: e.pathMap[r.id] || '', placeholder: '/mnt/media/' + r.name.toLowerCase()})]));
+  panel.append(
+    h('p', {class: 'muted'}, t('emby.intro')),
+    h('label', {class: 'check'}, enabled, t('emby.enable')),
+    h('div', {class: 'grid'}, field(t('emby.url'), url, t('emby.urlHint')), field(t('emby.key'), key, t('emby.keyHint')), field(t('emby.mode'), mode, t('emby.modeHint'))),
+    h('label', {class: 'check'}, after, t('emby.afterSave')),
+    e.roots.length ? h('h3', {}, t('emby.pathMap')) : null,
+    e.roots.length ? h('p', {class: 'muted'}, t('emby.pathMapHint')) : null,
+    e.roots.length ? h('div', {class: 'grid'}, e.roots.map(r => field(r.name, maps[r.id]))) : null,
+    e.last ? h('p', {class: e.last.ok ? 'ok' : 'error'}, t('emby.last', {date: new Date(e.last.time).toLocaleString(), result: e.last.ok ? 'OK' : e.last.message})) : null,
+    h('div', {class: 'actions'},
+      h('button', {class: 'primary', id: 'save-emby', onclick: () => save(status, async () => {
+        const body = {enabled: enabled.checked, url: url.value, mode: mode.value, refreshAfterSave: after.checked, pathMap: Object.fromEntries(Object.entries(maps).map(([id, i]) => [id, i.value]))};
+        if (key.value) body.key = key.value;
+        await api('PATCH', '/api/emby', body);
+        key.value = '';
+      })}, t('common.save')),
+      h('button', {id: 'test-emby', onclick: async () => {
+        testBox.textContent = t('providers.testing');
+        try {
+          const r = await api('POST', '/api/emby/test', {});
+          fill(testBox, h('p', {class: r.ok ? 'ok' : 'error'}, r.ok ? t('emby.testOk', {name: r.serverName, version: r.version}) : `${t('providers.testFail.' + r.code)} — ${r.message}`));
+        } catch (err) {
+          testBox.textContent = errorText(err.message);
+        }
+      }}, t('emby.test'))),
+    testBox, status);
 }
 
 async function limitsTab(panel) {
@@ -305,7 +423,7 @@ async function aboutTab(panel) {
   panel.append(h('p', {}, `SubFlow ${state.version}`), h('h3', {}, t('about.changelog')), h('pre', {class: 'changelog'}, data.text));
 }
 
-const renderers = {general: generalTab, providers: providersTab, engine: engineTab, limits: limitsTab, security: securityTab, archive: archiveTab, about: aboutTab};
+const renderers = {general: generalTab, providers: providersTab, profiles: profilesTab, engine: engineTab, emby: embyTab, limits: limitsTab, security: securityTab, archive: archiveTab, about: aboutTab};
 
 export function render(container, ctx) {
   const tab = TABS.includes(ctx.rest[0]) ? ctx.rest[0] : 'general';

@@ -186,4 +186,53 @@ export const migrations = [
       `);
     },
   },
+  {
+    version: 5,
+    name: 'SubFlow 2.0 tools: glossaries, translation profiles, translation memory, file versions',
+    up(db) {
+      db.exec(`
+        CREATE TABLE glossaries(id TEXT PRIMARY KEY, name TEXT NOT NULL, notes TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL);
+        CREATE TABLE glossary_entries(
+          id TEXT PRIMARY KEY,
+          glossary_id TEXT NOT NULL REFERENCES glossaries(id) ON DELETE CASCADE,
+          kind TEXT NOT NULL DEFAULT 'term',
+          term TEXT NOT NULL,
+          translation TEXT,
+          gender TEXT,
+          notes TEXT,
+          created INTEGER NOT NULL
+        );
+        CREATE TABLE translation_profiles(
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          connection_id TEXT,
+          model TEXT,
+          source TEXT NOT NULL DEFAULT 'en',
+          target TEXT NOT NULL DEFAULT 'pl',
+          suffix TEXT NOT NULL DEFAULT '.pl',
+          options TEXT,
+          engine TEXT,
+          glossary_id TEXT,
+          created INTEGER NOT NULL,
+          updated INTEGER NOT NULL
+        );
+        CREATE TABLE translation_memory(
+          key TEXT PRIMARY KEY,
+          source TEXT NOT NULL,
+          translation TEXT NOT NULL,
+          created INTEGER NOT NULL,
+          used INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE file_versions(
+          id TEXT PRIMARY KEY,
+          file_id TEXT NOT NULL REFERENCES job_files(id) ON DELETE CASCADE,
+          created INTEGER NOT NULL,
+          note TEXT,
+          text TEXT NOT NULL
+        );
+        CREATE INDEX idx_glossary_entries_glossary ON glossary_entries(glossary_id);
+        CREATE INDEX idx_file_versions_file ON file_versions(file_id, created);
+      `);
+    },
+  },
 ];

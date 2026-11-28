@@ -38,7 +38,7 @@ export function estimate({chars, units, kind, engine, price}) {
   return {...range, cost, currency: cost ? price.currency : null};
 }
 
-export function createMedia(db, {env = process.env, settings, connections, usage, queue, config, log = console.log, probeFn = probe, extractFn = extract, ffmpegReady = ffmpegAvailable}) {
+export function createMedia(db, {env = process.env, settings, connections, usage, queue, config, log = console.log, probeFn = probe, extractFn = extract, ffmpegReady = ffmpegAvailable, profiles = null, onWritten = async () => {}}) {
   const roots = parseRoots(env.MEDIA_ROOTS, log);
   const maxSubBytes = 2 * 1024 * 1024;
   const scanner = createScanner(db, {roots, probe: probeFn, ffmpegReady, settings, maxFiles: Number(env.MEDIA_MAX_FILES) || 10000, maxSubBytes, log});
@@ -133,7 +133,17 @@ export function createMedia(db, {env = process.env, settings, connections, usage
   }
 
   async function plan(uid, body) {
-    const b = body || {};
+    let b = {...(body || {})};
+    let profile = null;
+    if (typeof b.profileId === 'string' && b.profileId && profiles) {
+      try {
+        profile = profiles.get(b.profileId);
+      } catch {
+        throw fail(400, 'Unknown profile');
+      }
+      b = {...b, connectionId: profile.connectionId, target: b.target || profile.target, suffix: typeof b.suffix === 'string' && b.suffix ? b.suffix : profile.suffix,
+        glossaryId: b.glossaryId ?? profile.glossaryId};
+    }
     let conn;
     try {
       conn = connections.resolve(b.connectionId);
@@ -212,14 +222,15 @@ export function createMedia(db, {env = process.env, settings, connections, usage
     const planSource = langs.size === 1 ? [...langs][0] : 'auto';
     const engine = settings.get('engine');
     const kind = providerTypes[conn.type]?.kind || 'mt';
-    const est = estimate({chars: totalChars, units: totalUnits, kind, engine, price: usage.priceFor(conn.type, conn.model)});
+    const est = estimate({chars: totalChars, units: totalUnits, kind, engine: {...engine, ...(profile?.engine || {})}, price: usage.priceFor(conn.type, profile?.model || conn.model)});
     const limits = usage.stats(uid);
     const id = newId();
-    const data = {connectionId: conn.id, source: entries.length ? planSource : source, target, suffix, entries, skipped, estimate: est};
+    const data = {connectionId: conn.id, profileId: profile?.id || null, glossaryId: typeof b.glossaryId === 'string' ? b.glossaryId : null,
+      source: entries.length ? planSource : source, target, suffix, entries, skipped, estimate: est};
     db.prepare('DELETE FROM media_plans WHERE created<?').run(Date.now() - PLAN_TTL);
     db.prepare('INSERT INTO media_plans(id, uid, created, data) VALUES(?,?,?,?)').run(id, uid, Date.now(), JSON.stringify(data));
     return {
-      id, provider: {name: conn.name, type: conn.type, model: conn.model}, source: data.source, target, suffix,
+      id, provider: {name: conn.name, type: conn.type, model: profile?.model || conn.model}, profile: profile ? profile.name : null, source: data.source, target, suffix,
       files: entries.length, chars: totalChars, units: totalUnits, estimate: est,
       dailyLimit: {...limits, fits: limits.today + limits.pending + totalChars <= limits.limit},
       entries: entries.map(({text, ...rest}) => rest),
@@ -244,7 +255,7 @@ export function createMedia(db, {env = process.env, settings, connections, usage
     }
     if (!ready.length) throw fail(409, 'Nothing to translate');
     const job = queue.createJob(uid, {
-      connectionId: data.connectionId, source: data.source, target: data.target, suffix: data.suffix,
+      connectionId: data.connectionId, profileId: data.profileId, glossaryId: data.glossaryId, source: data.source, target: data.target, suffix: data.suffix,
       files: ready.map(e => ({name: e.sourceName, text: e.text, output: e.output, media: {itemId: e.itemId, rootId: e.rootId, targetRel: e.targetRel}})),
     }, {maxBytes: maxSubBytes});
     db.prepare('DELETE FROM media_plans WHERE id=?').run(planId);
@@ -263,6 +274,7 @@ export function createMedia(db, {env = process.env, settings, connections, usage
         log('Status refresh failed: ' + e.message);
       }
     }
+    if (outcome.state === 'written') await onWritten(file.target_root, file.target_rel).catch(e => log('Emby: ' + e.message));
   }
 
   return {

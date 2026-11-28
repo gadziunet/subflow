@@ -4,7 +4,7 @@ import {t, errorText, languageName, LANGUAGE_CODES} from '../i18n.mjs';
 import {decode, outputName, ENCODINGS, SUBTITLE_EXT} from '../files.mjs';
 
 const MAX_BYTES = 500000;
-const draft = {files: [], connectionId: null, source: null, target: null, suffix: null, encoding: null};
+const draft = {files: [], connectionId: null, source: null, target: null, suffix: null, encoding: null, profileId: '', glossaryId: ''};
 
 export function render(container) {
   const s = state.settings;
@@ -46,7 +46,7 @@ export function render(container) {
         }}, t('common.remove'))));
     }
     if (!draft.files.length) list.append(h('li', {class: 'muted empty'}, t('translate.noFiles')));
-    startButton.disabled = busy || !draft.files.length || !draft.connectionId;
+    startButton.disabled = busy || !draft.files.length || (!draft.connectionId && !draft.profileId);
     clearButton.disabled = busy || !draft.files.length;
   }
 
@@ -99,6 +99,8 @@ export function render(container) {
     try {
       await api('POST', '/api/jobs', {
         connectionId: draft.connectionId,
+        profileId: draft.profileId || undefined,
+        glossaryId: draft.glossaryId || undefined,
         source: draft.source,
         target: draft.target,
         suffix: draft.suffix,
@@ -113,6 +115,37 @@ export function render(container) {
       update();
     }
   });
+
+  const profileBox = h('div');
+  async function loadProfiles() {
+    const [pr, gl] = await Promise.all([api('GET', '/api/profiles'), api('GET', '/api/glossaries')]);
+    if (!pr.profiles.some(p => p.id === draft.profileId)) draft.profileId = '';
+    if (!gl.some(g => g.id === draft.glossaryId)) draft.glossaryId = '';
+    const profile = select([['', t('profiles.none')], ...pr.profiles.map(p => [p.id, p.name])], draft.profileId, {id: 'profile', onchange: e => {
+      draft.profileId = e.target.value;
+      const p = pr.profiles.find(x => x.id === draft.profileId);
+      if (p) {
+        draft.source = p.source;
+        draft.target = p.target;
+        draft.suffix = p.suffix;
+        source.value = p.source;
+        target.value = p.target;
+        suffix.value = p.suffix;
+        if (p.glossaryId) {
+          draft.glossaryId = p.glossaryId;
+          glossary.value = p.glossaryId;
+        }
+      }
+      providerBox.hidden = !!draft.profileId;
+      update();
+    }});
+    const glossary = select([['', t('profiles.noGlossary')], ...gl.map(g => [g.id, g.name])], draft.glossaryId, {id: 'glossary', onchange: e => { draft.glossaryId = e.target.value; }});
+    providerBox.hidden = !!draft.profileId;
+    fill(profileBox, h('div', {class: 'grid'},
+      pr.profiles.length ? field(t('profiles.profile'), profile, t('profiles.profileHint')) : null,
+      gl.length ? field(t('nav.glossaries'), glossary, t('glossary.pickHint')) : null));
+    update();
+  }
 
   async function loadProviders() {
     try {
@@ -139,7 +172,7 @@ export function render(container) {
     update();
   }
 
-  fill(container, 
+  fill(container,
     h('h1', {}, t('translate.title')),
     h('section', {class: 'panel', 'aria-labelledby': 'step1'},
       h('h2', {id: 'step1'}, t('translate.step1')),
@@ -149,6 +182,7 @@ export function render(container) {
       h('div', {class: 'actions'}, clearButton)),
     h('section', {class: 'panel', 'aria-labelledby': 'step2'},
       h('h2', {id: 'step2'}, t('translate.step2')),
+      profileBox,
       h('div', {class: 'grid'},
         providerBox,
         field(t('translate.suffix'), suffix),
@@ -163,4 +197,5 @@ export function render(container) {
 
   update();
   loadProviders();
+  loadProfiles().catch(e => { status.textContent = errorText(e.message); });
 }

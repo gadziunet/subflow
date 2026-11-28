@@ -35,7 +35,7 @@ export function render(container) {
     const translated = h('textarea', {id: 'translated', 'aria-label': t('editor.translated')});
     translated.value = data.text;
     const note = h('p', {class: 'status', role: 'status'});
-    fill(editor, 
+    fill(editor,
       h('h2', {id: 'editor-title'}, t('editor.title', {name: data.name})),
       h('div', {class: 'grid'},
         h('label', {class: 'field'}, h('span', {class: 'field-label'}, t('editor.original')), original),
@@ -64,7 +64,7 @@ export function render(container) {
     const done = job.files.filter(f => f.state === 'completed');
     const active = job.files.some(f => ACTIVE.includes(f.state));
     const failed = job.files.some(f => ['failed', 'cancelled'].includes(f.state));
-    const engine = s.providerName ? `${s.providerName}${s.model ? ' · ' + s.model : ''}` : s.provider;
+    const engine = (s.profileName ? s.profileName + ': ' : '') + (s.providerName ? `${s.providerName}${s.model ? ' · ' + s.model : ''}` : s.provider) + (s.glossary ? ` · ${t('history.glossary', {name: s.glossary.name})}` : '');
     return h('article', {class: 'panel job'},
       h('header', {class: 'job-head'},
         h('div', {},
@@ -99,7 +99,7 @@ export function render(container) {
             const x = await api('GET', `${base}/files/${f.id}`);
             download(x.name, x.text);
           })}, t('common.download')),
-          h('button', {onclick: run(async () => openEditor(job, f, await api('GET', `${base}/files/${f.id}`)))}, t('history.edit'))) : null))));
+          h('a', {class: 'button', href: `#/editor/${job.id}/${f.id}`}, t('history.edit'))) : null))));
   }
 
   async function refresh() {

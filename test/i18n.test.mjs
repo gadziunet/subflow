@@ -13,7 +13,10 @@ function sources(dir) {
 }
 
 const dynamic = {
-  'nav.': ['translate', 'media', 'history', 'usage', 'settings'],
+  'nav.': ['translate', 'media', 'history', 'editor', 'glossaries', 'usage', 'settings'],
+  'glossary.gender.': ['none', 'm', 'f', 'n', 'x'],
+  'editor.note.': ['edit', 'restore'],
+  'profiles.preset.': ['economy', 'standard', 'quality'],
   'media.status.': ['NOT_SCANNED', 'HAS_TARGET', 'TARGET_FORCED_ONLY', 'MISSING_TARGET', 'NO_SOURCE', 'UNKNOWN', 'INVALID', 'PROCESSING'],
   'media.filter.': ['all', 'missing', 'has', 'forced', 'unknown', 'nosource'],
   'media.warn.': ['encoding_guessed', 'sdh_source', 'has_forced_target'],
@@ -25,7 +28,7 @@ const dynamic = {
   'usage.col.': ['provider', 'calls', 'chars', 'input', 'output', 'reasoning', 'cost'],
   'prices.col.': ['provider', 'model', 'price', 'updated', 'actions'],
   'state.': ['queued', 'running', 'completed', 'failed', 'cancelled'],
-  'settings.tab.': ['general', 'providers', 'engine', 'limits', 'security', 'archive', 'about'],
+  'settings.tab.': ['general', 'providers', 'profiles', 'engine', 'emby', 'limits', 'security', 'archive', 'about'],
   'providers.testFail.': ['auth', 'not_found', 'rate_limit', 'server', 'request', 'network', 'timeout', 'invalid'],
   'encoding.': ['utf8', 'windows-1250', 'iso-8859-2', 'windows-1252', 'windows-1251', 'windows-874', 'shift_jis', 'euc-kr', 'gbk', 'big5'],
 };
@@ -45,7 +48,7 @@ test('Każdy klucz użyty w interfejsie istnieje w słowniku', () => {
       else used.add(m[1]);
     }
   }
-  for (const k of ['media.col.name', 'media.col.status', 'media.col.tracks', 'media.col.source', 'media.col.pick', 'media.col.output', 'media.col.chars']) used.add(k);
+  for (const k of ['glossary.kindLabel', 'glossary.term', 'glossary.translation', 'glossary.genderLabel', 'glossary.notes', 'glossary.actions', 'media.col.name', 'media.col.status', 'media.col.tracks', 'media.col.source', 'media.col.pick', 'media.col.output', 'media.col.chars']) used.add(k);
   const missing = [...used].filter(k => !(k in pl) || !(k in en));
   assert.deepEqual(missing, []);
 });

@@ -158,3 +158,36 @@ button.link.folder { color: var(--text); font-weight: 600; text-align: left; }
   .media-table td:nth-child(4), .media-table td:nth-child(5), .browse-table td:nth-child(3) { grid-column: 2 / -1; }
   .media-table td:nth-child(5) select { width: 100%; }
 }
+
+.editor-table { table-layout: fixed; }
+.editor-table th:nth-child(1) { width: 44px; }
+.editor-table th:nth-child(2) { width: 150px; }
+.editor-table td { vertical-align: top; }
+.editor-table td.time { font: 12px ui-monospace, monospace; color: var(--muted); }
+.editor-table td.orig { white-space: pre-wrap; overflow-wrap: anywhere; }
+.editor-table textarea { height: auto; min-height: 2.6em; resize: vertical; font: 14px/1.45 system-ui, sans-serif; }
+.editor-table tr.changed td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.editor-table tr.match td:nth-child(4) textarea { border-color: var(--warn); }
+.editor-table tr.tag-warning td:first-child { color: var(--warn); font-weight: 700; }
+.editor-tools .actions input { width: auto; flex: 1 1 180px; }
+.sticky-actions { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0; }
+.sticky-actions .status { margin: 0; }
+textarea.raw { height: 60vh; }
+a.button { text-decoration: none; display: inline-block; color: var(--text); }
+.two-col { display: grid; grid-template-columns: minmax(220px, 1fr) 3fr; gap: 16px; align-items: start; }
+.file.selected { font-weight: 700; }
+.glossary-table td { vertical-align: top; }
+.glossary-table input, .glossary-table select { min-width: 90px; }
+@media (max-width: 900px) {
+  .two-col { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .editor-table thead { display: none; }
+  .editor-table, .editor-table tbody, .editor-table tr, .editor-table td { display: block; width: 100%; }
+  .editor-table tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .editor-table td { border: 0; padding: 2px 0; }
+  .glossary-table thead { display: none; }
+  .glossary-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .glossary-table td { border: 0; padding: 0; }
+  .glossary-table td:last-child { grid-column: 1 / -1; }
+}

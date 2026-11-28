@@ -183,3 +183,48 @@ export function outputName(name, suffix) {
   if (/^[._-][a-z]{2,3}$/i.test(suffix) && LANG_SUFFIX.test(stem)) stem = stem.replace(LANG_SUFFIX, '');
   return stem + suffix + ext;
 }
+
+export function unitRaw(parsed, unit) {
+  return parsed.lines.slice(unit.first, unit.last + 1).join('').slice(unit.start);
+}
+
+export function unitTiming(parsed, unit) {
+  if (parsed.ext === 'ass' || parsed.ext === 'ssa') {
+    const head = parsed.lines[unit.first].slice(0, unit.start);
+    const times = head.match(/\d+:\d{2}:\d{2}[.,]\d{2,3}/g) || [];
+    return times.slice(0, 2).join(' → ');
+  }
+  const line = parsed.lines[unit.first - 2] || '';
+  return TIMING.test(line) ? line.trim().split(/\s+/).slice(0, 3).join(' ') : '';
+}
+
+export function applyRawEdits(parsed, changes) {
+  const lines = [...parsed.lines];
+  const eol = parsed.lines.find((l, i) => i % 2 === 1 && l) || '\n';
+  for (const unit of parsed.units) {
+    if (!Object.hasOwn(changes, unit.id)) continue;
+    let raw = String(changes[unit.id]).replace(/\r\n|\r/g, '\n');
+    if (parsed.ext === 'ass' || parsed.ext === 'ssa') raw = raw.replace(/\n/g, '\\N');
+    else raw = raw.split('\n').map(l => l.trimEnd()).filter((l, i, all) => l || i < all.length - 1).join(eol);
+    if (!raw.trim()) throw Error(`Empty dialogue: ${unit.id}`);
+    lines[unit.first] = lines[unit.first].slice(0, unit.start) + raw;
+    for (let k = unit.first + 1; k <= unit.last; k++) lines[k] = '';
+  }
+  return lines.join('');
+}
+
+export function checkStructure(original, result, ext) {
+  const a = parse(original, ext);
+  let b;
+  try {
+    b = parse(result, ext);
+  } catch (e) {
+    return {ok: false, error: e.message, tagWarnings: []};
+  }
+  if (a.units.length !== b.units.length) return {ok: false, error: 'Translated file has a different number of dialogues', tagWarnings: []};
+  const skeleton = p => p.lines.filter((line, i) => i % 2 === 0 && !p.units.some(u => i >= u.first && i <= u.last)).join('\n');
+  if (skeleton(a) !== skeleton(b)) return {ok: false, error: 'Translated file changed timings or metadata', tagWarnings: []};
+  const tags = u => [u.prefix, ...u.placeholders.filter(p => !/^(\r\n|\n|\r|\\[Nn])$/.test(p)), u.suffix].join('');
+  const tagWarnings = a.units.filter((u, i) => tags(u) !== tags(b.units[i])).map((u, i) => u.id);
+  return {ok: true, error: null, tagWarnings};
+}
