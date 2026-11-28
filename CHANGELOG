@@ -1,3 +1,7 @@
+[1.0.6]
+* Usunięte pole klucza API (tryb self-hosted): lista silników pokazuje tylko te z kluczem w env, razem z modelem
+* Log przy starcie pokazuje aktywne silniki
+
 [1.0.5]
 * Strona pokazuje aktualną wersję aplikacji
 * Modele AI: przy złej liczbie linii w odpowiedzi porcja jest dzielona i tłumaczona ponownie

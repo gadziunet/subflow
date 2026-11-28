@@ -21,6 +21,8 @@ APP_MODE=public, SECURE_COOKIE=true, ALLOW_REGISTRATION=true (opcjonalnie), BIND
 
 ## Dostawcy
 
+W trybie self-hosted strona nie ma pola klucza API. Lista silników pokazuje tylko dostawców z kluczem w env (LibreTranslate: ustawiony LIBRETRANSLATE_URL) razem z modelem. Aktywne silniki są też wypisywane w logu przy starcie. W trybie public użytkownicy wpisują własne klucze.
+
 Google: włącz Cloud Translation API i billing, utwórz ograniczony klucz. https://cloud.google.com/translate/docs/basic/translating-text
 DeepL: klucz API Free lub Pro, DEEPL_FREE=false dla Pro. https://developers.deepl.com/
 OpenAI: klucz API oraz OPENAI_MODEL. https://platform.openai.com/docs/
