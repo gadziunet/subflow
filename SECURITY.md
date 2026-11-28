@@ -18,7 +18,7 @@ Co aplikacja robi:
 - **Pliki**: SubFlow widzi tylko foldery z `MEDIA_ROOTS`. Klient podaje identyfikator folderu i ścieżkę względną; `..`, ścieżki absolutne i dowiązania symboliczne wychodzące poza folder są odrzucane, ścieżka jest sprawdzana ponownie przed odczytem i zapisem. Pliki wideo i napisy źródłowe nie są nigdy zmieniane ani usuwane. Nowe napisy są publikowane atomowo bez nadpisywania istniejących plików. FFmpeg/FFprobe uruchamiane bez powłoki, z limitem czasu.
 - **Treść napisów** jest traktowana jako dane: w interfejsie wyświetlana jako tekst (bez HTML), w zapytaniu do modelu oddzielona od instrukcji, a odpowiedź modelu jest walidowana (identyfikatory, znaczniki, kompletność). Model nie może uruchamiać narzędzi.
 - **Nagłówki**: Content-Security-Policy bez skryptów inline, `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`.
-- **Kontener**: użytkownik bez uprawnień roota, system plików tylko do odczytu, `cap_drop: ALL`, `no-new-privileges`, limity pamięci i procesów, domyślnie port tylko na `127.0.0.1`.
+- **Kontener**: aplikacja działa jako użytkownik bez uprawnień roota (w szablonie Unraid kontener startuje jako root tylko po to, by nadać `/data` właściciela `PUID:PGID`, i od razu zmienia użytkownika), system plików tylko do odczytu, `cap_drop: ALL`, `no-new-privileges`, limity pamięci i procesów, domyślnie port tylko na `127.0.0.1`.
 
 ## Czego aplikacja nie gwarantuje
 

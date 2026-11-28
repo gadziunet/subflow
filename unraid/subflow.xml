@@ -11,21 +11,23 @@
   <Project>https://github.com/gadziunet/subflow</Project>
   <Overview>Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę (Scaleway AI, OpenAI, Gemini, DeepL, Google, Ollama, LibreTranslate) z własnymi kluczami API. Skan folderów z filmami, statusy polskich napisów, zapis napisów obok filmu bez nadpisywania. Wersja testowa 2.0 beta.&#xD;
 &#xD;
-Przed pierwszym startem: utwórz folder danych i nadaj mu właściciela 99:100 (mkdir -p /mnt/user/appdata/subflow &amp;&amp; chown 99:100 /mnt/user/appdata/subflow), wpisz APP_SECRET (openssl rand -hex 32) i ADMIN_PASSWORD (min. 12 znaków). APP_SECRET nie zmieniaj po instalacji.</Overview>
+Przed pierwszym startem wpisz APP_SECRET (openssl rand -hex 32) i ADMIN_PASSWORD (min. 12 znaków). APP_SECRET nie zmieniaj po instalacji. Folder danych kontener przygotuje sam (właściciel PUID:PGID), potem aplikacja działa jako ten użytkownik, nie jako root.</Overview>
   <Category>MediaApp:Video Tools:Utilities</Category>
   <WebUI>http://[IP]:[PORT:8080]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/gadziunet/subflow/v2/unraid/subflow.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/gadziunet/subflow/v2/unraid/subflow.png</Icon>
-  <ExtraParams>--user 99:100 --read-only --tmpfs /tmp:size=256m --cap-drop=ALL --security-opt=no-new-privileges:true --memory=512m --pids-limit=100</ExtraParams>
+  <ExtraParams>--user 0:0 --read-only --tmpfs /tmp:size=256m --cap-drop=ALL --cap-add=CHOWN --cap-add=SETUID --cap-add=SETGID --cap-add=DAC_READ_SEARCH --security-opt=no-new-privileges:true --memory=512m --pids-limit=100</ExtraParams>
   <PostArgs/>
   <CPUset/>
   <DateInstalled/>
   <DonateText/>
   <DonateLink/>
-  <Requires>Folder danych z właścicielem 99:100. Zapis napisów obok filmów wymaga, aby użytkownik 99:100 (nobody:users) miał prawo zapisu w folderze z filmami.</Requires>
+  <Requires>Zapis napisów obok filmów wymaga, aby użytkownik 99:100 (nobody:users) miał prawo zapisu w folderze z filmami.</Requires>
   <Config Name="Port WebUI" Target="8080" Default="8080" Mode="tcp" Description="Port panelu w kontenerze: 8080. Do Internetu wystawiaj tylko przez reverse proxy z HTTPS." Type="Port" Display="always" Required="true" Mask="false">8080</Config>
-  <Config Name="Dane" Target="/data" Default="/mnt/user/appdata/subflow" Mode="rw" Description="Baza SQLite, kopie zapasowe. Właściciel folderu: 99:100." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/subflow</Config>
+  <Config Name="Dane" Target="/data" Default="/mnt/user/appdata/subflow" Mode="rw" Description="Baza SQLite i kopie zapasowe. Przy starcie dostaje właściciela PUID:PGID." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/subflow</Config>
   <Config Name="Folder z filmami" Target="/media/seriale" Default="" Mode="rw" Description="Opcjonalnie. Folder widoczny w zakładce Foldery. Ustaw też MEDIA_ROOTS, np. Seriale=/media/seriale. Bez prawa zapisu skanowanie działa, a wynik pobierzesz z historii." Type="Path" Display="always" Required="false" Mask="false"/>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Użytkownik, jako który działa aplikacja (Unraid: 99 = nobody). Nie może być 0." Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Grupa aplikacji (Unraid: 100 = users)." Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
   <Config Name="APP_SECRET" Target="APP_SECRET" Default="" Mode="" Description="Wymagane. Losowy sekret, min. 32 znaki (openssl rand -hex 32). Szyfruje klucze API — nie zmieniaj po instalacji." Type="Variable" Display="always" Required="true" Mask="true"/>
   <Config Name="ADMIN_USER" Target="ADMIN_USER" Default="admin" Mode="" Description="Login właściciela tworzony przy pierwszym starcie." Type="Variable" Display="always" Required="false" Mask="false">admin</Config>
   <Config Name="ADMIN_PASSWORD" Target="ADMIN_PASSWORD" Default="" Mode="" Description="Hasło właściciela (min. 12 znaków), potrzebne tylko przy pierwszym starcie. Później zmiana w Ustawienia → Bezpieczeństwo." Type="Variable" Display="always" Required="true" Mask="true"/>

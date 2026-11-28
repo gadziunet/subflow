@@ -409,11 +409,13 @@ test('Szablon Unraid: obraz, port, /data i tylko zmienne, które aplikacja czyta
   assert.match(xml, /<Repository>ghcr\.io\/gadziunet\/subflow:v2<\/Repository>/);
   assert.match(xml, /Target="8080"[^>]*Type="Port"/);
   assert.match(xml, /Target="\/data"[^>]*Type="Path"/);
-  assert.match(xml, /--user 99:100 --read-only/);
+  assert.match(xml, /--user 0:0 --read-only --tmpfs \/tmp:size=256m --cap-drop=ALL --cap-add=CHOWN --cap-add=SETUID --cap-add=SETGID --cap-add=DAC_READ_SEARCH --security-opt=no-new-privileges:true/);
+  assert.match(xml, /Target="PUID"[^>]*>99</);
   for (const secret of ['APP_SECRET', 'ADMIN_PASSWORD', 'SCALEWAY_API_KEY']) assert.match(xml, new RegExp(`Target="${secret}"[^>]*Mask="true"`));
   const src = readdirSync(new URL('../src/server/', import.meta.url), {recursive: true}).filter(f => f.endsWith('.mjs'))
     .map(f => readFileSync(new URL('../src/server/' + f, import.meta.url), 'utf8')).join('\n');
   const vars = [...xml.matchAll(/Target="([A-Z_]+)"[^>]*Type="Variable"/g)].map(m => m[1]);
   assert.ok(vars.length >= 10);
-  assert.deepEqual(vars.filter(v => !src.includes('env.' + v) && !src.includes(`'${v}'`)), [], 'every variable in the template is read by the server');
+  const entry = readFileSync(new URL('../docker/entrypoint.sh', import.meta.url), 'utf8');
+  assert.deepEqual(vars.filter(v => !src.includes('env.' + v) && !src.includes(`'${v}'`) && !entry.includes('${' + v)), [], 'every variable in the template is read by the server');
 });

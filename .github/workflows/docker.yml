@@ -68,6 +68,22 @@ jobs:
           curl -fsS -b "sf=$cookie" http://127.0.0.1:8080/api/glossaries | grep -q '"CI"'
           docker compose -f docker-compose.yml -f compose.ci.yml exec -T subflow id -u | grep -qv '^0$'
           docker compose -f docker-compose.yml -f compose.ci.yml down
+
+      - name: Test startu jako root z PUID/PGID (szablon Unraid)
+        run: |
+          sudo mkdir -p /tmp/unraid-data && sudo chown 0:0 /tmp/unraid-data
+          docker run -d --name unraid -p 127.0.0.1:8081:8080 -v /tmp/unraid-data:/data \
+            -e APP_SECRET="$(openssl rand -hex 32)" -e ADMIN_PASSWORD=ci-password-123456 -e PUID=99 -e PGID=100 \
+            --user 0:0 --read-only --tmpfs /tmp:size=256m --cap-drop=ALL --cap-add=CHOWN --cap-add=SETUID --cap-add=SETGID --cap-add=DAC_READ_SEARCH \
+            --security-opt=no-new-privileges:true subflow:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8081/api/health && break; sleep 2; done
+          curl -fsS http://127.0.0.1:8081/api/health
+          docker logs unraid
+          [ "$(stat -c %u:%g /tmp/unraid-data)" = "99:100" ]
+          [ "$(stat -c %u /tmp/unraid-data/subflow.sqlite)" = "99" ]
+          [ "$(docker exec unraid sh -c 'cat /proc/1/status /proc/$(pgrep -f src/server/index.mjs)/status' | awk '/^Uid:/{print $2}' | tail -1)" = "99" ]
+          docker run --rm --user 0:0 -e PUID=0 --entrypoint /sbin/tini subflow:ci -- /usr/local/bin/subflow-entrypoint true && exit 1 || echo "PUID=0 odrzucone"
+          docker rm -f unraid
           rm -f .env compose.ci.yml
 
       - uses: docker/login-action@v3

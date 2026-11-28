@@ -57,16 +57,11 @@ Obraz z rejestru zamiast budowania: w `docker-compose.yml` zamień sekcję `buil
 
 ### Szablon (zalecane)
 
-W repozytorium jest szablon `unraid/subflow.xml` z obrazem `ghcr.io/gadziunet/subflow:v2`, użytkownikiem `99:100` (nobody:users) i tymi samymi zabezpieczeniami co w compose (system plików tylko do odczytu, `cap-drop=ALL`, `no-new-privileges`, limity pamięci i procesów).
+W repozytorium jest szablon `unraid/subflow.xml` z obrazem `ghcr.io/gadziunet/subflow:v2` i tymi samymi zabezpieczeniami co w compose (system plików tylko do odczytu, `no-new-privileges`, limity pamięci i procesów).
 
-1. Terminal Unraid — folder danych z właściwym właścicielem (bez tego aplikacja nie zapisze bazy):
+Folderu danych nie trzeba przygotowywać. Kontener startuje jako root tylko na chwilę: nadaje folderowi `/data` właściciela `PUID:PGID` (domyślnie `99:100`, nobody:users), a potem uruchamia aplikację już jako ten użytkownik. Ma do tego tylko uprawnienia `CHOWN`, `SETUID`, `SETGID` i `DAC_READ_SEARCH`; po zmianie użytkownika aplikacja nie ma żadnych. Foldery z filmami nie są zmieniane. `PUID=0` jest odrzucane.
 
-   ```sh
-   mkdir -p /mnt/user/appdata/subflow
-   chown 99:100 /mnt/user/appdata/subflow
-   ```
-
-2. Pobierz szablon do folderu szablonów użytkownika:
+1. Pobierz szablon do folderu szablonów użytkownika:
 
    ```sh
    wget -O /boot/config/plugins/dockerMan/templates-user/my-SubFlow.xml \
@@ -75,12 +70,12 @@ W repozytorium jest szablon `unraid/subflow.xml` z obrazem `ghcr.io/gadziunet/su
 
    Dopóki repozytorium jest prywatne, link nie zadziała — skopiuj plik ręcznie (np. przez udział `flash`: `config/plugins/dockerMan/templates-user/`). Wtedy obraz też jest prywatny: zaloguj się raz w terminalu `docker login ghcr.io` (token GitHub z uprawnieniem `read:packages`).
 
-3. **Docker → Add Container → Template → SubFlow**. Uzupełnij:
+2. **Docker → Add Container → Template → SubFlow**. Uzupełnij:
    - `APP_SECRET` — wynik `openssl rand -hex 32` (nie zmieniaj po instalacji),
    - `ADMIN_PASSWORD` — min. 12 znaków,
    - opcjonalnie **Folder z filmami**, np. `/mnt/user/media/seriale` → `/media/seriale`, oraz `MEDIA_ROOTS=Seriale=/media/seriale`.
      Kolejne foldery dodasz przyciskiem *Add another Path* i wpisem w `MEDIA_ROOTS` po przecinku.
-4. **Apply**, potem *WebUI* z menu kontenera.
+3. **Apply**, potem *WebUI* z menu kontenera.
 
 Zapis napisów obok filmów wymaga prawa zapisu dla `99:100` — na udziałach Unraid jest to zwykle domyślne. Szablon nie był jeszcze testowany na prawdziwym Unraid.
 
