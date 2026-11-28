@@ -1,5 +1,5 @@
 import {api} from '../api.mjs';
-import {h, clear, formatDate} from '../dom.mjs';
+import {h, clear, fill, formatDate} from '../dom.mjs';
 import {t, errorText, language, languageName} from '../i18n.mjs';
 import {download, zip} from '../files.mjs';
 
@@ -35,7 +35,7 @@ export function render(container) {
     const translated = h('textarea', {id: 'translated', 'aria-label': t('editor.translated')});
     translated.value = data.text;
     const note = h('p', {class: 'status', role: 'status'});
-    clear(editor).append(
+    fill(editor, 
       h('h2', {id: 'editor-title'}, t('editor.title', {name: data.name})),
       h('div', {class: 'grid'},
         h('label', {class: 'field'}, h('span', {class: 'field-label'}, t('editor.original')), original),
@@ -90,7 +90,9 @@ export function render(container) {
             await refresh();
           })}, t('common.delete')))),
       h('ul', {class: 'file-list'}, job.files.map(f => h('li', {class: 'file'},
-        h('div', {class: 'file-info'}, h('strong', {}, f.output), h('small', {class: 'muted'}, f.name), f.error ? h('small', {class: 'error'}, errorText(f.error)) : null),
+        h('div', {class: 'file-info'}, h('strong', {}, f.output), h('small', {class: 'muted'}, f.name), f.error ? h('small', {class: 'error'}, errorText(f.error)) : null,
+          f.targetRel && f.state === 'completed' ? h('small', {class: f.writeState === 'written' ? 'ok' : f.writeState ? 'warn' : 'muted'},
+            f.writeState ? t('history.write.' + f.writeState, {path: f.targetRel}) + (f.writeError && f.writeState === 'error' ? ` (${f.writeError})` : '') : t('history.write.pending', {path: f.targetRel})) : null),
         stateBadge(f, job),
         f.state === 'completed' ? h('div', {class: 'actions'},
           h('button', {onclick: run(async () => {
@@ -111,7 +113,7 @@ export function render(container) {
     timer = setTimeout(() => refresh().catch(() => {}), active ? 2000 : 15000);
   }
 
-  clear(container).append(h('h1', {}, t('history.title')), status, list, editor);
+  fill(container, h('h1', {}, t('history.title')), status, list, editor);
   refresh().catch(e => { status.textContent = errorText(e.message); });
 
   return () => {

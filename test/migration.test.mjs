@@ -6,6 +6,9 @@ import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {migrate, schemaVersion} from '../src/server/db.mjs';
 import {createArchive} from '../src/server/archive.mjs';
+import {migrations as ALL} from '../src/server/migrations.mjs';
+
+const LATEST = ALL.at(-1).version;
 
 const V1_SCHEMA = `
   CREATE TABLE users(id TEXT PRIMARY KEY, name TEXT UNIQUE, pass TEXT, role TEXT, disabled INTEGER DEFAULT 0);
@@ -42,8 +45,8 @@ test('Migracja 1.x -> 2.0: kopia, właściciel, archiwum, stany, zużycie', asyn
   const result = migrate(db, dir, m => logs.push(m));
 
   assert.equal(result.from, 0);
-  assert.equal(result.to, 3);
-  assert.equal(schemaVersion(db), 3);
+  assert.equal(result.to, LATEST);
+  assert.equal(schemaVersion(db), LATEST);
   assert.ok(result.backup && result.backup.includes('subflow-v1-'));
 
   const users = Object.fromEntries(db.prepare('SELECT name, role FROM users').all().map(u => [u.name, u.role]));
@@ -110,9 +113,11 @@ test('Nowa instalacja: schemat tworzony od zera, bez kopii', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'subflow-mig-'));
   const db = new DatabaseSync(join(dir, 'subflow.sqlite'));
   const result = migrate(db, dir, () => {});
-  assert.equal(result.to, 3);
+  assert.equal(result.to, LATEST);
   assert.equal(result.backup, null);
-  assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name='provider_connections'").get());
+  for (const t of ['provider_connections', 'job_batches', 'media_items', 'subtitle_tracks', 'scan_runs', 'media_plans']) {
+    assert.ok(db.prepare('SELECT 1 FROM sqlite_master WHERE name=?').get(t), t);
+  }
   db.close();
   await rm(dir, {recursive: true, force: true});
 });
@@ -131,7 +136,7 @@ test('Migracja 2 -> 3: kopia, opcje dostawców, tabele partii i cen', async () =
     INSERT INTO provider_connections(id,name,type,base_url,model,active,source,created,updated) VALUES('p2','D','deepl','https://api.example.com','',1,'ui',1,1);`);
   const result = migrate(db, dir, () => {});
   assert.equal(result.from, 2);
-  assert.equal(result.to, 3);
+  assert.equal(result.to, LATEST);
   assert.ok(result.backup.includes('subflow-schema2-'));
   assert.equal(db.prepare("SELECT options FROM provider_connections WHERE id='p1'").get().options, '{"temperature":0.2}');
   assert.equal(db.prepare("SELECT options FROM provider_connections WHERE id='p2'").get().options, '{}');

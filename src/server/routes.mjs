@@ -3,7 +3,7 @@ import {Router, readJson, fail} from './http.mjs';
 import {parse, checkTranslation, rebuild} from './subtitles.mjs';
 import {providerTypes, testConnection, translateBatch, ProviderError, PARAMS, DEFAULT_PROMPT} from './providers.mjs';
 
-export function createRoutes({config, auth, settings, connections, queue, archive, usage}) {
+export function createRoutes({config, auth, settings, connections, queue, archive, usage, media}) {
   const r = new Router();
   const open = {public: true};
 
@@ -112,6 +112,27 @@ export function createRoutes({config, auth, settings, connections, queue, archiv
   r.add('GET', '/api/prices', () => usage.listPrices());
   r.add('POST', '/api/prices', async ({req}) => usage.savePrice(await readJson(req, 4096)));
   r.add('DELETE', '/api/prices/:id', ({params}) => usage.deletePrice(params.id));
+
+  r.add('GET', '/api/media/roots', () => media.roots());
+  r.add('GET', '/api/media/browse', ({req}) => {
+    const q = new URL(req.url, 'http://x').searchParams;
+    return media.browse(q.get('root') || '', q.get('path') || '');
+  });
+  r.add('GET', '/api/media/items', ({req}) => {
+    const q = new URL(req.url, 'http://x').searchParams;
+    return media.items(q.get('root') || '', q.get('path') || '', q.get('recursive') === '1', q.get('filter') || 'all');
+  });
+  r.add('POST', '/api/media/scans', async ({req, res}) => {
+    const b = await readJson(req, 65536);
+    res.statusCode = 201;
+    return media.scan(b.root, b.paths, !!b.recursive);
+  });
+  r.add('GET', '/api/media/scans/:id', ({params}) => media.scanStatus(params.id));
+  r.add('POST', '/api/media/plans', async ({req, session}) => media.plan(session.id, await readJson(req, 1024 * 1024)));
+  r.add('POST', '/api/media/plans/:id/confirm', async ({res, session, params}) => {
+    res.statusCode = 201;
+    return media.confirm(session.id, params.id);
+  });
 
   r.add('GET', '/api/archive', () => archive.list());
   r.add('POST', '/api/archive/:id/import', ({session, params}) => ({moved: archive.importJobs(session.id, params.id)}));

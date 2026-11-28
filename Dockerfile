@@ -1,4 +1,5 @@
 FROM node:24-alpine
+RUN apk add --no-cache ffmpeg
 WORKDIR /app
 COPY --chown=root:root package.json CHANGELOG.md ./
 COPY --chown=root:root src ./src

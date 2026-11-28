@@ -7,6 +7,9 @@ services:
     env_file: .env
     volumes:
       - subflow-data:/data
+      # Foldery z filmami: odkomentuj i dostosuj, potem ustaw MEDIA_ROOTS w .env.
+      # Kontener działa jako użytkownik node (UID 1000) i potrzebuje prawa zapisu w tych folderach.
+      # - /srv/media/seriale:/media/seriale
     read_only: true
     tmpfs:
       - /tmp:size=64m

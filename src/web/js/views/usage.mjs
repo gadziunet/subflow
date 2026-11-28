@@ -1,5 +1,5 @@
 import {api} from '../api.mjs';
-import {h, clear, field, select, formatNumber, formatDate} from '../dom.mjs';
+import {h, clear, fill, field, select, formatNumber, formatDate} from '../dom.mjs';
 import {t, errorText, language} from '../i18n.mjs';
 
 const fmt = n => (n === null || n === undefined ? '—' : formatNumber(n, language()));
@@ -45,7 +45,7 @@ async function pricesSection(panel, types) {
     clear(panel);
     await pricesSection(panel, types);
   };
-  panel.append(
+  fill(panel,
     h('h2', {}, t('prices.title')),
     h('p', {class: 'muted'}, t('prices.intro')),
     prices.length ? h('div', {class: 'table-wrap'}, h('table', {},
@@ -78,7 +78,7 @@ export function render(container) {
   const status = h('p', {class: 'status', role: 'status'});
   const content = h('div');
   const prices = h('section', {class: 'panel'});
-  clear(container).append(h('h1', {}, t('usage.title')), status, content, prices);
+  fill(container, h('h1', {}, t('usage.title')), status, content, prices);
 
   (async () => {
     const [data, providers] = await Promise.all([api('GET', '/api/usage'), api('GET', '/api/providers')]);

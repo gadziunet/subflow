@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.0.0-alpha.3]
+- Nowy widok Foldery: przeglądanie udostępnionych folderów (MEDIA_ROOTS), zaznaczanie wielu folderów i filmów, ręczne skanowanie z podfolderami lub bez
+- Wykrywanie napisów osadzonych (ffprobe: MKV, MP4) i zewnętrznych (.en, .eng, .english, .pl, .pol, .polish, [PL], forced, SDH), lokalne rozpoznawanie języka z treści, zgadywanie Windows-1250
+- Statusy odcinków (Ma PL, Tylko PL forced, Brak PL, Brak źródła, Niepewne, Błąd odczytu, W tłumaczeniu), podsumowanie folderów, filtry, wybór ścieżki źródłowej
+- Dry run przed tłumaczeniem: wyciągnięcie napisów, liczba znaków, szacunek tokenów i kosztu, konflikty i pominięcia
+- Bezpieczny zapis obok filmu: plik tymczasowy i publikacja bez nadpisywania, ponowna weryfikacja statusu odcinka; przy konflikcie lub braku praw wynik do pobrania
+- Ochrona ścieżek: odrzucanie traversal, ścieżek absolutnych i symlinków poza udostępniony folder
+- Nazwy: zamiana istniejącego kodu języka (EP01.en.srt -> EP01.pl.srt), blokada pustego sufiksu
+- ffmpeg w obrazie Docker, migracja bazy 3 -> 4 z automatyczną kopią
+
 ## [2.0.0-alpha.2]
 - Parser: dialog w kilku liniach tłumaczony jako całość, tagi zamieniane na znaczniki i odtwarzane bez zmian, naprawione SRT bez pustej linii i rysunki ASS
 - Odpowiedź modelu z ID dialogów (JSON schema dla Scaleway i OpenAI), kontekst poprzednich dialogów

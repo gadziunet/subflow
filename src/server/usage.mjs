@@ -97,5 +97,5 @@ export function createUsage(db, settings) {
     return listPrices();
   }
 
-  return {record, stats, summary, charsToday, pendingChars, listPrices, savePrice, deletePrice};
+  return {record, stats, summary, charsToday, pendingChars, listPrices, savePrice, deletePrice, priceFor};
 }

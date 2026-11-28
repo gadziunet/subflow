@@ -8,6 +8,7 @@ import {createConnections} from './connections.mjs';
 import {createQueue} from './queue.mjs';
 import {createArchive} from './archive.mjs';
 import {createUsage} from './usage.mjs';
+import {createMedia} from './media/index.mjs';
 import {createRoutes, handleApi} from './routes.mjs';
 import {sendJson, securityHeaders, serveStatic} from './http.mjs';
 
@@ -22,12 +23,15 @@ const connections = createConnections(db, sealer, settings);
 const usage = createUsage(db, settings);
 const queue = createQueue(db, {config, sealer, settings, connections, usage, log});
 const archive = createArchive(db);
+const media = createMedia(db, {settings, connections, usage, queue, config, log});
+queue.hooks.afterComplete = (file, result) => media.afterComplete(file, result);
+if (media.roots().length) log(`Media folders: ${media.roots().map(r => r.name).join(', ')}`);
 
 if (auth.bootstrapOwner()) log(`Owner account created: ${config.adminUser}`);
 const seeded = connections.seedFromEnv(log);
 if (seeded) log(`Provider connections imported from env: ${seeded}`);
 
-const router = createRoutes({config, auth, settings, connections, queue, archive, usage});
+const router = createRoutes({config, auth, settings, connections, queue, archive, usage, media});
 queue.start(() => auth.owner()?.id);
 setInterval(() => auth.cleanup(), 60000).unref();
 

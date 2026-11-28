@@ -22,6 +22,11 @@ export function clear(el) {
   return el;
 }
 
+export function fill(el, ...children) {
+  el.replaceChildren(...children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false));
+  return el;
+}
+
 export function field(label, control, hint) {
   return h('label', {class: 'field'}, h('span', {class: 'field-label'}, label), control, hint ? h('small', {class: 'muted'}, hint) : null);
 }

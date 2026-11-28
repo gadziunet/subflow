@@ -9,8 +9,9 @@ const LANG = /^(auto|[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?)$/;
 const LEGACY_TYPES = {Google: 'google', DeepL: 'deepl', OpenAI: 'openai', Gemini: 'gemini', Scaleway: 'scaleway', LibreTranslate: 'libretranslate'};
 const extOf = name => name.split('.').at(-1).toLowerCase();
 
-export function createQueue(db, {config, sealer, settings, connections, usage, log = console.log, sleep}) {
+export function createQueue(db, {config, sealer, settings, connections, usage, log = console.log, sleep, afterComplete = async () => {}}) {
   const running = new Set();
+  const hooks = {afterComplete};
 
   function legacyConnection(job, snapshot) {
     const type = LEGACY_TYPES[snapshot.provider];
@@ -77,6 +78,11 @@ export function createQueue(db, {config, sealer, settings, connections, usage, l
       const result = rebuild(parsed, translations);
       verifyRebuilt(file.original, result, ext);
       db.prepare("UPDATE job_files SET state='completed', result=?, progress=1, error=NULL WHERE id=?").run(result, file.id);
+      try {
+        await hooks.afterComplete(file, result);
+      } catch (e) {
+        db.prepare("UPDATE job_files SET write_state='error', write_error=? WHERE id=?").run(String(e.message).slice(0, 200), file.id);
+      }
     } catch (e) {
       if (e instanceof StopError) {
         db.prepare('UPDATE job_files SET state=? WHERE id=?').run(e.reason === 'paused' ? 'queued' : 'cancelled', file.id);
@@ -142,7 +148,8 @@ export function createQueue(db, {config, sealer, settings, connections, usage, l
       settings: JSON.parse(job.settings),
       cancelled: !!job.cancelled,
       paused: !!job.paused,
-      files: db.prepare('SELECT id, name, output, state, progress, error, units_done AS unitsDone, units_total AS unitsTotal FROM job_files WHERE job=? ORDER BY rowid').all(job.id),
+      files: db.prepare(`SELECT id, name, output, state, progress, error, units_done AS unitsDone, units_total AS unitsTotal,
+        target_rel AS targetRel, write_state AS writeState, write_error AS writeError FROM job_files WHERE job=? ORDER BY rowid`).all(job.id),
       cost: db.prepare('SELECT sum(cost) AS cost, max(currency) AS currency, sum(input_tokens) AS input, sum(output_tokens) AS output FROM usage_events WHERE job=?').get(job.id),
     };
   }
@@ -157,7 +164,7 @@ export function createQueue(db, {config, sealer, settings, connections, usage, l
     return db.prepare('SELECT * FROM jobs WHERE uid=? ORDER BY created DESC LIMIT 100').all(uid).map(view);
   }
 
-  function create(uid, body) {
+  function createJob(uid, body, {maxBytes = config.maxFileBytes} = {}) {
     const b = body || {};
     if (typeof b.connectionId !== 'string') throw fail(400, 'Choose a provider');
     let conn;
@@ -174,17 +181,17 @@ export function createQueue(db, {config, sealer, settings, connections, usage, l
 
     let total = 0;
     const items = b.files.map(f => {
-      if (typeof f?.name !== 'string' || typeof f?.text !== 'string' || Buffer.byteLength(f.text) > config.maxFileBytes) throw fail(400, 'Invalid file');
+      if (typeof f?.name !== 'string' || typeof f?.text !== 'string' || Buffer.byteLength(f.text) > maxBytes) throw fail(400, 'Invalid file');
       let output;
       let chars;
       try {
-        output = outputName(f.name, b.suffix);
+        output = f.media ? f.output : outputName(f.name, b.suffix);
         chars = countChars(f.text, extOf(f.name));
       } catch (e) {
         throw fail(400, `${f.name}: ${e.message}`);
       }
       total += chars;
-      return {name: f.name, text: f.text, output, chars};
+      return {name: f.name, text: f.text, output, chars, media: f.media || null};
     });
     const limit = settings.get('limits').dailyChars;
     if (usage.charsToday(uid) + usage.pendingChars(uid) + total > limit) throw fail(429, 'Daily character limit exceeded');
@@ -193,14 +200,19 @@ export function createQueue(db, {config, sealer, settings, connections, usage, l
     const snapshot = {
       connectionId: conn.id, provider: conn.type, providerName: conn.name, model: conn.model,
       options: conn.options, engine: settings.get('engine'),
-      source: b.source, target: b.target, suffix: b.suffix,
+      source: b.source, target: b.target, suffix: b.suffix, media: items.some(i => i.media),
     };
     transaction(db, () => {
       db.prepare('INSERT INTO jobs(id,uid,created,settings,connection_id) VALUES(?,?,?,?,?)').run(id, uid, Date.now(), JSON.stringify(snapshot), conn.id);
-      const insert = db.prepare('INSERT INTO job_files(id,job,name,original,output,chars) VALUES(?,?,?,?,?,?)');
-      for (const f of items) insert.run(newId(), id, f.name, f.text, f.output, f.chars);
+      const insert = db.prepare('INSERT INTO job_files(id,job,name,original,output,chars,media_item_id,target_root,target_rel) VALUES(?,?,?,?,?,?,?,?,?)');
+      for (const f of items) insert.run(newId(), id, f.name, f.text, f.output, f.chars, f.media?.itemId ?? null, f.media?.rootId ?? null, f.media?.targetRel ?? null);
     });
     return {id};
+  }
+
+  function create(uid, body) {
+    const files = Array.isArray(body?.files) ? body.files.map(f => ({name: f?.name, text: f?.text})) : body?.files;
+    return createJob(uid, {...body, files});
   }
 
   function cancel(uid, id) {
@@ -257,5 +269,5 @@ export function createQueue(db, {config, sealer, settings, connections, usage, l
     db.prepare('UPDATE job_files SET result=? WHERE id=?').run(text, fileId);
   }
 
-  return {start, tick, recover, cleanup, list, view, own, create, cancel, pause, resume, retry, remove, readFileResult, editFile, running};
+  return {start, tick, recover, cleanup, list, view, own, create, createJob, hooks, cancel, pause, resume, retry, remove, readFileResult, editFile, running};
 }

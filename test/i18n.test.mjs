@@ -13,7 +13,12 @@ function sources(dir) {
 }
 
 const dynamic = {
-  'nav.': ['translate', 'history', 'usage', 'settings'],
+  'nav.': ['translate', 'media', 'history', 'usage', 'settings'],
+  'media.status.': ['NOT_SCANNED', 'HAS_TARGET', 'TARGET_FORCED_ONLY', 'MISSING_TARGET', 'NO_SOURCE', 'UNKNOWN', 'INVALID', 'PROCESSING'],
+  'media.filter.': ['all', 'missing', 'has', 'forced', 'unknown', 'nosource'],
+  'media.warn.': ['encoding_guessed', 'sdh_source', 'has_forced_target'],
+  'media.skip.': ['not_found', 'has_target', 'processing', 'no_source', 'source_error', 'invalid_name', 'duplicate', 'exists'],
+  'history.write.': ['written', 'conflict', 'error', 'pending'],
   'params.': ['temperature', 'top_p', 'max_tokens', 'presence_penalty', 'frequency_penalty', 'seed', 'timeout', 'reasoning_effort']
     .flatMap(k => [k, k + 'Hint']),
   'engine.': ['batchSize', 'batchChars', 'context', 'concurrency', 'retries'].flatMap(k => [k, k + 'Hint']),
@@ -40,6 +45,7 @@ test('Każdy klucz użyty w interfejsie istnieje w słowniku', () => {
       else used.add(m[1]);
     }
   }
+  for (const k of ['media.col.name', 'media.col.status', 'media.col.tracks', 'media.col.source', 'media.col.pick', 'media.col.output', 'media.col.chars']) used.add(k);
   const missing = [...used].filter(k => !(k in pl) || !(k in en));
   assert.deepEqual(missing, []);
 });

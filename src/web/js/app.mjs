@@ -1,12 +1,13 @@
 import {api, state, loadSession, setUnauthorizedHandler} from './api.mjs';
-import {h, clear} from './dom.mjs';
+import {h, clear, fill} from './dom.mjs';
 import {t, setLanguage, errorText} from './i18n.mjs';
 import * as translateView from './views/translate.mjs';
 import * as historyView from './views/history.mjs';
 import * as settingsView from './views/settings.mjs';
 import * as usageView from './views/usage.mjs';
+import * as mediaView from './views/media.mjs';
 
-const views = {translate: translateView, history: historyView, usage: usageView, settings: settingsView};
+const views = {translate: translateView, media: mediaView, history: historyView, usage: usageView, settings: settingsView};
 const root = document.getElementById('app');
 let cleanup = null;
 
@@ -52,7 +53,7 @@ function renderLogin() {
   h('label', {class: 'field'}, h('span', {class: 'field-label'}, t('login.password')), pass),
   h('button', {class: 'primary', type: 'submit', id: 'login'}, t('login.submit')),
   status);
-  clear(root).append(h('main', {class: 'center'}, form), footer());
+  fill(root, h('main', {class: 'center'}, form), footer());
   user.focus();
 }
 
@@ -68,6 +69,7 @@ function render() {
     h('div', {class: 'brand'}, h('span', {class: 'logo', 'aria-hidden': 'true'}, 'S'), 'SubFlow'),
     h('nav', {'aria-label': t('nav.label')},
       navLink('translate', t('nav.translate'), name),
+      navLink('media', t('nav.media'), name),
       navLink('history', t('nav.history'), name),
       navLink('usage', t('nav.usage'), name),
       navLink('settings', t('nav.settings'), name)),
@@ -78,7 +80,7 @@ function render() {
       render();
     }}, t('nav.logout')));
   const main = h('main', {id: 'view'});
-  clear(root).append(header, main, footer());
+  fill(root, header, main, footer());
   document.title = `${t('nav.' + name)} · SubFlow`;
   cleanup = views[name].render(main, {rest, refreshShell: () => { applyPreferences(); render(); }}) || null;
 }

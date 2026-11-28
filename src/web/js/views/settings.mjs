@@ -1,5 +1,5 @@
 import {api, state} from '../api.mjs';
-import {h, clear, field, select, formatNumber} from '../dom.mjs';
+import {h, clear, fill, field, select, formatNumber} from '../dom.mjs';
 import {t, errorText, languageName, language, LANGUAGE_CODES} from '../i18n.mjs';
 import {ENCODINGS} from '../files.mjs';
 
@@ -88,7 +88,7 @@ function providerForm(types, conn, onDone, meta) {
     const {inputs, rows} = paramFields(info, meta.params, conn ? options : info.defaults);
     paramInputs = inputs;
     const llm = info.kind === 'llm';
-    clear(advanced).append(
+    fill(advanced, 
       h('summary', {}, llm ? t('params.titleLlm') : t('params.titleMt')),
       h('div', {class: 'grid'}, rows),
       llm ? field(t('params.prompt'), prompt, t('params.promptHint')) : null,
@@ -123,18 +123,18 @@ function providerForm(types, conn, onDone, meta) {
   syncType();
 
   async function runTest(id) {
-    clear(testBox).append(h('p', {class: 'muted'}, t('providers.testing')));
+    fill(testBox, h('p', {class: 'muted'}, t('providers.testing')));
     const r = await api('POST', `/api/providers/${id}/test`, {});
     if (!r.ok) {
-      clear(testBox).append(h('p', {class: 'error'}, `${t('providers.testFail.' + r.code)} — ${r.message}`));
+      fill(testBox, h('p', {class: 'error'}, `${t('providers.testFail.' + r.code)} — ${r.message}`));
       return;
     }
     const parts = [t('providers.testOk', {ms: r.latencyMs})];
     if (r.info) parts.push(r.info);
     if (r.models) parts.push(t('providers.modelsFound', {n: r.models.length}));
     if (r.modelFound === false) parts.push(t('providers.modelMissing'));
-    clear(modelList).append(...(r.models || []).map(m => h('option', {value: m})));
-    clear(testBox).append(h('p', {class: r.modelFound === false ? 'error' : 'ok'}, parts.join(' · ')),
+    fill(modelList, ...(r.models || []).map(m => h('option', {value: m})));
+    fill(testBox, h('p', {class: r.modelFound === false ? 'error' : 'ok'}, parts.join(' · ')),
       r.models?.length ? h('details', {}, h('summary', {}, t('providers.showModels')), h('ul', {class: 'models'}, r.models.map(m => h('li', {}, m)))) : null);
   }
 
@@ -142,15 +142,15 @@ function providerForm(types, conn, onDone, meta) {
   const sampleBox = h('div', {class: 'test-result', 'aria-live': 'polite'});
   async function runSample(id) {
     if (!confirm(t('sample.confirm'))) return;
-    clear(sampleBox).append(h('p', {class: 'muted'}, t('providers.testing')));
+    fill(sampleBox, h('p', {class: 'muted'}, t('providers.testing')));
     const r = await api('POST', `/api/providers/${id}/sample`, {text: sampleText.value, source: state.settings.source === 'auto' ? 'en' : state.settings.source, target: state.settings.target});
     if (!r.ok) {
-      clear(sampleBox).append(h('p', {class: 'error'}, `${r.code ? t('providers.testFail.' + r.code) : t('sample.invalid')} — ${r.message || ''}`));
+      fill(sampleBox, h('p', {class: 'error'}, `${r.code ? t('providers.testFail.' + r.code) : t('sample.invalid')} — ${r.message || ''}`));
       return;
     }
     const u = r.usage || {};
     const tokens = u.input !== null && u.input !== undefined ? t('sample.tokens', {input: u.input, output: u.output ?? '?'}) : t('sample.noTokens');
-    clear(sampleBox).append(h('p', {class: 'ok'}, t('sample.ok', {ms: r.latencyMs}) + ' · ' + tokens), h('p', {class: 'sample-out'}, r.text));
+    fill(sampleBox, h('p', {class: 'ok'}, t('sample.ok', {ms: r.latencyMs}) + ' · ' + tokens), h('p', {class: 'sample-out'}, r.text));
   }
   const sampleSection = conn ? h('details', {class: 'advanced'},
     h('summary', {}, t('sample.title')),
@@ -312,6 +312,6 @@ export function render(container, ctx) {
   const panel = h('section', {class: 'panel', id: 'tab-' + tab, role: 'tabpanel'});
   const tabs = h('nav', {class: 'tabs', 'aria-label': t('settings.title')},
     TABS.map(name => h('a', {href: '#/settings/' + name, class: name === tab ? 'active' : null, 'aria-current': name === tab ? 'page' : null}, t('settings.tab.' + name))));
-  clear(container).append(h('h1', {}, t('settings.title')), tabs, panel);
+  fill(container, h('h1', {}, t('settings.title')), tabs, panel);
   Promise.resolve(renderers[tab](panel, ctx)).catch(e => panel.append(h('p', {class: 'status error'}, errorText(e.message))));
 }

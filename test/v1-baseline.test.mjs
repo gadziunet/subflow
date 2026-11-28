@@ -82,10 +82,21 @@ test('NAPRAWIONE: tekst z tagami jest jedną jednostką z placeholderami', async
   assert.equal(r.sent.length, 1);
 });
 
-test('OGRANICZENIE: pusty sufiks daje nazwę identyczną ze źródłem', {todo: 'blokada nadpisania źródła w 2.0'}, () => {
+test('NAPRAWIONE: pusty sufiks jest odrzucany (nazwa jak źródło)', () => {
   assert.throws(() => outputName('a.srt', ''));
 });
 
-test('OGRANICZENIE: istniejący kod języka nie jest zastępowany', {todo: 'tryb zamiany .en -> .pl w 2.0'}, () => {
+test('NAPRAWIONE: istniejący kod języka jest zastępowany', () => {
   assert.equal(outputName('EP01.en.srt', '.pl'), 'EP01.pl.srt');
+});
+
+test('Nazwy: przykłady ze specyfikacji i przypadki brzegowe', () => {
+  assert.equal(outputName('EP01.srt', '.PL'), 'EP01.PL.srt');
+  assert.equal(outputName('EP01.en.srt', '.pl'), 'EP01.pl.srt');
+  assert.equal(outputName('EP01.ass', '_Polish'), 'EP01_Polish.ass');
+  assert.equal(outputName('Show.Eng.srt', '.PL'), 'Show.PL.srt');
+  assert.equal(outputName('Kent.srt', '.pl'), 'Kent.pl.srt', 'a name ending in letters is not a language code');
+  for (const bad of ['../x', 'a/b', 'a\\b', '\u0000']) assert.throws(() => outputName('a.srt', bad), /suffix/);
+  assert.throws(() => outputName('../a.srt', '.pl'), /filename/);
+  assert.throws(() => outputName('a.mkv', '.pl'), /filename/);
 });

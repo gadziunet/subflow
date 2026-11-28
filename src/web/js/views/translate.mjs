@@ -1,5 +1,5 @@
 import {api, state} from '../api.mjs';
-import {h, clear, field, select} from '../dom.mjs';
+import {h, clear, fill, field, select} from '../dom.mjs';
 import {t, errorText, languageName, LANGUAGE_CODES} from '../i18n.mjs';
 import {decode, outputName, ENCODINGS, SUBTITLE_EXT} from '../files.mjs';
 
@@ -139,7 +139,7 @@ export function render(container) {
     update();
   }
 
-  clear(container).append(
+  fill(container, 
     h('h1', {}, t('translate.title')),
     h('section', {class: 'panel', 'aria-labelledby': 'step1'},
       h('h2', {id: 'step1'}, t('translate.step1')),

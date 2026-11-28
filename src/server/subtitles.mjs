@@ -173,9 +173,13 @@ export async function translateFile(text, ext, translateTexts) {
   return rebuild(parsed, map);
 }
 
+const LANG_SUFFIX = /[._-](en|eng|english|pl|pol|polish|polski|de|ger|deu|fr|fre|fra|es|spa|it|ita|pt|por|ru|rus|ja|jpn|ko|kor|zh|chi|zho|th|tha|vi|vie|uk|ukr|tr|tur)$/i;
+
 export function outputName(name, suffix) {
-  if (/[\\/:*?"<>|\x00-\x1f]/.test(suffix) || suffix.length > 80) throw Error('Invalid suffix');
+  if (!suffix || /[\\/:*?"<>|\x00-\x1f]/.test(suffix) || suffix.length > 80) throw Error('Invalid suffix');
   if (!/^[^/\\\x00-\x1f]+\.(srt|ass|ssa|vtt)$/i.test(name)) throw Error('Invalid filename');
   const ext = name.match(/\.[^.]+$/)[0];
-  return name.slice(0, -ext.length) + suffix + ext;
+  let stem = name.slice(0, -ext.length);
+  if (/^[._-][a-z]{2,3}$/i.test(suffix) && LANG_SUFFIX.test(stem)) stem = stem.replace(LANG_SUFFIX, '');
+  return stem + suffix + ext;
 }
