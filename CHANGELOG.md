@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.0-alpha.2]
+- Parser: dialog w kilku liniach tłumaczony jako całość, tagi zamieniane na znaczniki i odtwarzane bez zmian, naprawione SRT bez pustej linii i rysunki ASS
+- Odpowiedź modelu z ID dialogów (JSON schema dla Scaleway i OpenAI), kontekst poprzednich dialogów
+- Ponawianie tylko błędnych dialogów, czekanie po 429/5xx (z Retry-After), dzielenie partii przy uciętej odpowiedzi, tłumaczenie fragmentów jako ostatnia deska ratunku
+- Zapis postępu po każdej partii: po restarcie lub pauzie tłumaczenie wraca od miejsca przerwania
+- Pauza i wznawianie zadań, kilka plików równolegle
+- Parametry modelu w panelu (temperatura, top_p, limit tokenów, timeout, reasoning i inne) wysyłane tylko gdy ustawione, edytowalny prompt, dodatkowe parametry JSON z blokadą kluczowych pól
+- Zakładka Silnik: wielkość partii, kontekst, równoległość, ponowienia
+- Widok Wykorzystanie API: zapytania, znaki, tokeny i szacowany koszt dziś i w miesiącu, cennik per dostawca i model
+- Płatny test tłumaczenia próbki z wynikiem i zużyciem
+- Migracja bazy 2 -> 3 z automatyczną kopią
+
 ## [2.0.0-alpha.1]
 - Jeden właściciel zamiast kont: usunięte rejestracja, panel administratora i tryb public
 - Dostawcy i klucze API w panelu ustawień (szyfrowane, maskowane), test połączenia z listą modeli bez płatnego tłumaczenia

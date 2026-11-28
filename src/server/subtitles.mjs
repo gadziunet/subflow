@@ -1,12 +1,64 @@
+export const PARSER_VERSION = 2;
+
 const TIMING = /^\s*(?:\d{2,}:)?\d{2}:\d{2}[,.]\d{3}\s+-->\s+/;
 const VTT_BLOCK = /^(NOTE(?:\s|$)|STYLE\s*$|REGION\s*$)/;
+const PLACEHOLDER = /<x(\d+)\/>/g;
 
-export function parse(text, ext) {
-  const lines = text.split(/(\r\n|\n|\r)/);
-  const slots = [];
-  const add = (i, start = 0) => {
-    const value = lines[i].slice(start);
-    if (value.trim()) slots.push({i, start, value});
+function tokenize(raw, ext) {
+  const tokens = [];
+  if (ext === 'ass' || ext === 'ssa') {
+    let drawing = false;
+    for (const part of raw.split(/(\{[^}]*\}|\\[Nnh])/)) {
+      if (!part) continue;
+      if (/^\{[^}]*\}$/.test(part)) {
+        const p = part.match(/\\p(\d+)/g);
+        if (p) drawing = p.at(-1) !== '\\p0';
+        tokens.push({text: part, protected: true});
+      } else if (/^\\[Nnh]$/.test(part)) {
+        tokens.push({text: part, protected: true});
+      } else {
+        tokens.push({text: part, protected: drawing});
+      }
+    }
+  } else {
+    for (const part of raw.split(/(<[^>]*>|\{\\[^}]*\}|\r\n|\n|\r)/)) {
+      if (part) tokens.push({text: part, protected: /^(<[^>]*>|\{\\[^}]*\}|\r\n|\n|\r)$/.test(part)});
+    }
+  }
+  return tokens;
+}
+
+function buildUnit(id, raw, ext, location) {
+  const tokens = tokenize(raw, ext);
+  const isEdge = t => t.protected || !t.text.trim();
+  let first = tokens.findIndex(t => !isEdge(t));
+  if (first === -1) return null;
+  let last = tokens.length - 1;
+  while (isEdge(tokens[last])) last--;
+  const prefix = tokens.slice(0, first).map(t => t.text).join('');
+  const suffix = tokens.slice(last + 1).map(t => t.text).join('');
+  const placeholders = [];
+  let text = '';
+  let plain = '';
+  for (const t of tokens.slice(first, last + 1)) {
+    if (t.protected) {
+      placeholders.push(t.text);
+      text += `<x${placeholders.length}/>`;
+    } else {
+      text += t.text;
+      plain += t.text;
+    }
+  }
+  return {id, text, plain, placeholders, prefix, suffix, ...location};
+}
+
+export function parse(source, ext) {
+  const lines = source.split(/(\r\n|\n|\r)/);
+  const units = [];
+  const nextId = () => 'c' + String(units.length + 1).padStart(3, '0');
+  const push = (raw, location) => {
+    const unit = buildUnit(nextId(), raw, ext, location);
+    if (unit) units.push(unit);
   };
 
   if (ext === 'ass' || ext === 'ssa') {
@@ -19,9 +71,7 @@ export function parse(text, ext) {
         fields = [];
       }
       if (!events) continue;
-      if (/^\s*Format:/i.test(line)) {
-        fields = line.split(':')[1].split(',').map(x => x.trim().toLowerCase());
-      }
+      if (/^\s*Format:/i.test(line)) fields = line.split(':')[1].split(',').map(x => x.trim().toLowerCase());
       if (/^\s*Dialogue:/i.test(line)) {
         if (!fields.length || fields.at(-1) !== 'text') throw Error('Unsupported ASS/SSA event format');
         let pos = line.indexOf(':') + 1;
@@ -29,38 +79,98 @@ export function parse(text, ext) {
           pos = line.indexOf(',', pos) + 1;
           if (!pos) throw Error('Invalid dialogue');
         }
-        add(i, pos);
+        push(line.slice(pos), {first: i, last: i, start: pos});
       }
     }
   } else {
-    let active = false;
     let skip = false;
     for (let i = 0; i < lines.length; i += 2) {
       const line = lines[i];
       if (!line.trim()) {
-        active = false;
         skip = false;
         continue;
       }
-      if (ext === 'vtt' && VTT_BLOCK.test(line)) {
-        skip = true;
-        active = false;
-      }
-      if (skip) continue;
-      if (TIMING.test(line)) {
-        active = true;
-        continue;
-      }
-      if (active) add(i);
+      if (ext === 'vtt' && VTT_BLOCK.test(line)) skip = true;
+      if (skip || !TIMING.test(line)) continue;
+      let j = i + 2;
+      while (j < lines.length && lines[j].trim() && !TIMING.test(lines[j]) && !(/^\s*\d+\s*$/.test(lines[j]) && TIMING.test(lines[j + 2] || ''))) j += 2;
+      const first = i + 2;
+      const last = j - 2;
+      if (last >= first) push(lines.slice(first, last + 1).join(''), {first, last, start: 0});
+      i = j - 2;
     }
   }
 
-  if (!slots.length) throw Error('No supported dialogue found');
-  return {lines, slots};
+  if (!units.length) throw Error('No supported dialogue found');
+  return {lines, units, ext};
 }
 
-export function fragments(value) {
-  return value.split(/(\{[^}]*\}|<[^>]*>|\\[Nnh])/g).map((text, i) => ({text, protected: i % 2 === 1}));
+export function normalizeTranslation(text) {
+  return String(text)
+    .replace(/<x(\d+)>\s*<\/x\1>/g, '<x$1/>')
+    .replace(/<x(\d+)\s*\/>/g, '<x$1/>')
+    .replace(/\s*[\r\n]+\s*/g, ' ');
+}
+
+export function checkTranslation(unit, text) {
+  if (typeof text !== 'string') return null;
+  const t = normalizeTranslation(text);
+  const found = [...t.matchAll(PLACEHOLDER)].map(m => Number(m[1]));
+  if (found.length !== unit.placeholders.length) return null;
+  const sorted = [...found].sort((a, b) => a - b);
+  if (sorted.some((n, i) => n !== i + 1)) return null;
+  const rest = t.replace(PLACEHOLDER, '');
+  if (!rest.trim()) return null;
+  if (/<\/?[a-z][^>]*>|\{\\/i.test(rest)) return null;
+  return t;
+}
+
+export function rebuild(parsed, translations) {
+  const lines = [...parsed.lines];
+  for (const unit of parsed.units) {
+    const text = translations.get(unit.id);
+    if (typeof text !== 'string') throw Error('Missing translation for ' + unit.id);
+    const body = text.replace(PLACEHOLDER, (_, n) => unit.placeholders[Number(n) - 1]);
+    const value = unit.prefix + body + unit.suffix;
+    lines[unit.first] = lines[unit.first].slice(0, unit.start) + value;
+    for (let k = unit.first + 1; k <= unit.last; k++) lines[k] = '';
+  }
+  return lines.join('');
+}
+
+export function verifyRebuilt(original, result, ext) {
+  const a = parse(original, ext);
+  const b = parse(result, ext);
+  if (a.units.length !== b.units.length) throw Error('Translated file has a different number of dialogues');
+  const skeleton = p => p.lines.filter((line, i) => i % 2 === 0 && !p.units.some(u => i >= u.first && i <= u.last)).join('\n');
+  if (skeleton(a) !== skeleton(b)) throw Error('Translated file changed timings or metadata');
+  const tags = p => p.units.map(u => u.placeholders.join('')).join('|');
+  if (tags(a) !== tags(b)) throw Error('Translated file changed formatting tags');
+}
+
+export function countChars(text, ext) {
+  return parse(text, ext).units.reduce((sum, u) => sum + u.plain.length, 0);
+}
+
+export function fragmentsOf(unit) {
+  return unit.text.split(/(<x\d+\/>)/).filter(part => !/^<x\d+\/>$/.test(part));
+}
+
+export function joinFragments(unit, parts) {
+  let i = 0;
+  return unit.text.split(/(<x\d+\/>)/).map(part => (/^<x\d+\/>$/.test(part) ? part : parts[i++])).join('');
+}
+
+export async function translateFile(text, ext, translateTexts) {
+  const parsed = parse(text, ext);
+  const out = await translateTexts(parsed.units.map(u => u.text));
+  const map = new Map();
+  parsed.units.forEach((u, i) => {
+    const ok = checkTranslation(u, out[i]);
+    if (ok === null) throw Error('Invalid translation for ' + u.id);
+    map.set(u.id, ok);
+  });
+  return rebuild(parsed, map);
 }
 
 export function outputName(name, suffix) {
@@ -68,54 +178,4 @@ export function outputName(name, suffix) {
   if (!/^[^/\\\x00-\x1f]+\.(srt|ass|ssa|vtt)$/i.test(name)) throw Error('Invalid filename');
   const ext = name.match(/\.[^.]+$/)[0];
   return name.slice(0, -ext.length) + suffix + ext;
-}
-
-export function countChars(text, ext) {
-  return parse(text, ext).slots.reduce((sum, slot) => sum + slot.value.length, 0);
-}
-
-async function safeTranslate(translate, texts) {
-  let result;
-  try {
-    result = await translate(texts);
-  } catch (e) {
-    const badResponse = e instanceof SyntaxError || (e instanceof TypeError && e.message !== 'fetch failed');
-    if (!badResponse || texts.length === 1) throw e;
-  }
-  if (Array.isArray(result) && result.length === texts.length && result.every(x => typeof x === 'string')) {
-    return result.map(x => x.replace(/\s*[\r\n]+\s*/g, ' '));
-  }
-  if (texts.length === 1) throw Error('Invalid provider response');
-  const half = Math.ceil(texts.length / 2);
-  return [
-    ...await safeTranslate(translate, texts.slice(0, half)),
-    ...await safeTranslate(translate, texts.slice(half)),
-  ];
-}
-
-export async function translateFile(text, ext, translate, onProgress = () => {}) {
-  const {lines, slots} = parse(text, ext);
-  const pieces = slots.map(slot => fragments(slot.value));
-  const work = pieces.flat().filter(p => !p.protected && p.text.trim());
-  let done = 0;
-  for (let i = 0; i < work.length;) {
-    const batch = [];
-    let chars = 0;
-    while (i < work.length && batch.length < 64 && (!batch.length || chars + work[i].text.length <= 4000)) {
-      const piece = work[i++];
-      if (piece.text.length > 4000) throw Error('Dialogue fragment too long');
-      batch.push(piece);
-      chars += piece.text.length;
-    }
-    const result = await safeTranslate(translate, batch.map(p => p.text));
-    batch.forEach((piece, j) => {
-      piece.text = result[j];
-    });
-    done += batch.length;
-    onProgress(done / work.length);
-  }
-  slots.forEach((slot, i) => {
-    lines[slot.i] = lines[slot.i].slice(0, slot.start) + pieces[i].map(p => p.text).join('');
-  });
-  return lines.join('');
 }

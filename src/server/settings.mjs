@@ -1,5 +1,6 @@
 import {fail} from './http.mjs';
 import {outputName} from './subtitles.mjs';
+import {ENGINE_DEFAULTS, ENGINE_LIMITS} from './engine.mjs';
 
 const LANG = /^(auto|[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?)$/;
 const ENCODINGS = ['', 'windows-1250', 'iso-8859-2', 'windows-1252', 'windows-1251', 'windows-874', 'shift_jis', 'euc-kr', 'gbk', 'big5'];
@@ -8,6 +9,7 @@ export function createSettings(db, config) {
   const defaults = {
     general: {language: 'pl', theme: 'system', source: 'en', target: 'pl', suffix: '.PL', encoding: ''},
     limits: {dailyChars: config.defaults.dailyChars, retentionHours: config.defaults.retentionHours},
+    engine: {...ENGINE_DEFAULTS},
   };
 
   const validators = {
@@ -26,6 +28,11 @@ export function createSettings(db, config) {
     limits(v) {
       if (!Number.isInteger(v.dailyChars) || v.dailyChars < 1 || v.dailyChars > 1e12) throw fail(400, 'Invalid daily limit');
       if (!Number.isInteger(v.retentionHours) || v.retentionHours < 1 || v.retentionHours > 24 * 365) throw fail(400, 'Invalid retention');
+    },
+    engine(v) {
+      for (const [key, [min, max]] of Object.entries(ENGINE_LIMITS)) {
+        if (!Number.isInteger(v[key]) || v[key] < min || v[key] > max) throw fail(400, `Invalid ${key}`);
+      }
     },
   };
 

@@ -1,20 +1,19 @@
 import {newId} from './crypto.mjs';
 import {fail} from './http.mjs';
 import {transaction} from './db.mjs';
-import {translate, providerTypes} from './providers.mjs';
-import {translateFile, outputName, countChars} from './subtitles.mjs';
+import {translateBatch, providerTypes} from './providers.mjs';
+import {parse, rebuild, verifyRebuilt, outputName, countChars} from './subtitles.mjs';
+import {translateUnits, planBatches, StopError} from './engine.mjs';
 
 const LANG = /^(auto|[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?)$/;
 const LEGACY_TYPES = {Google: 'google', DeepL: 'deepl', OpenAI: 'openai', Gemini: 'gemini', Scaleway: 'scaleway', LibreTranslate: 'libretranslate'};
-
-const today = () => new Date().toISOString().slice(0, 10);
 const extOf = name => name.split('.').at(-1).toLowerCase();
 
-export function createQueue(db, {config, sealer, settings, connections, log = console.log}) {
-  let working = false;
+export function createQueue(db, {config, sealer, settings, connections, usage, log = console.log, sleep}) {
+  const running = new Set();
 
-  function legacyConnection(job, settingsJson) {
-    const type = LEGACY_TYPES[settingsJson.provider];
+  function legacyConnection(job, snapshot) {
+    const type = LEGACY_TYPES[snapshot.provider];
     if (!type) throw Error('Unknown provider in 1.x job');
     const env = process.env;
     const models = {openai: env.OPENAI_MODEL || 'gpt-4o-mini', gemini: env.GEMINI_MODEL || 'gemini-3.5-flash-lite', scaleway: env.SCALEWAY_MODEL || 'qwen3.8-27b'};
@@ -22,55 +21,90 @@ export function createQueue(db, {config, sealer, settings, connections, log = co
       : type === 'scaleway' ? env.SCALEWAY_BASE_URL || providerTypes.scaleway.baseUrl
       : type === 'deepl' && env.DEEPL_FREE === 'false' ? 'https://api.deepl.com'
       : providerTypes[type].baseUrl;
-    return {type, baseUrl, model: models[type] || '', key: job.secret ? sealer.unseal(job.secret) : ''};
+    return {type, baseUrl, model: models[type] || '', key: job.secret ? sealer.unseal(job.secret) : '', options: {...providerTypes[type].defaults}};
   }
 
-  function connectionFor(job) {
-    const s = JSON.parse(job.settings);
-    if (job.connection_id) {
-      let conn;
-      try {
-        conn = connections.resolve(job.connection_id);
-      } catch {
-        throw Error('Provider connection was deleted');
-      }
-      return {...conn, model: s.model || conn.model};
-    }
-    return legacyConnection(job, s);
-  }
-
-  async function work() {
-    if (working) return;
-    working = true;
+  function connectionFor(job, snapshot) {
+    if (!job.connection_id) return legacyConnection(job, snapshot);
+    let conn;
     try {
-      const file = db.prepare(`SELECT f.*, j.settings, j.secret, j.uid, j.connection_id FROM job_files f JOIN jobs j ON j.id=f.job
-        WHERE f.state='queued' AND j.cancelled=0 ORDER BY j.created, f.rowid LIMIT 1`).get();
-      if (!file) return;
-      db.prepare("UPDATE job_files SET state='running', error=NULL WHERE id=?").run(file.id);
-      try {
-        const s = JSON.parse(file.settings);
-        const conn = connectionFor(file);
-        const result = await translateFile(file.original, extOf(file.name), async texts => {
-          if (db.prepare('SELECT cancelled FROM jobs WHERE id=?').get(file.job)?.cancelled) throw Error('Cancelled');
-          return translate(conn, texts, s.source, s.target);
-        }, p => db.prepare('UPDATE job_files SET progress=? WHERE id=?').run(p, file.id));
-        transaction(db, () => {
-          db.prepare("UPDATE job_files SET state='completed', result=?, progress=1 WHERE id=?").run(result, file.id);
-          db.prepare(`INSERT INTO usage_events(created,day,uid,job,provider,model,chars,source) VALUES(?,?,?,?,?,?,?,'app')`)
-            .run(Date.now(), today(), file.uid, file.job, conn.type, conn.model || null, file.chars ?? countChars(file.original, extOf(file.name)));
-        });
-      } catch (e) {
-        const state = e.message === 'Cancelled' ? 'cancelled' : 'failed';
-        db.prepare('UPDATE job_files SET state=?, error=? WHERE id=?').run(state, String(e.message).slice(0, 200), file.id);
+      conn = connections.resolve(job.connection_id);
+    } catch {
+      throw Error('Provider connection was deleted');
+    }
+    return {...conn, model: snapshot.model ?? conn.model, options: snapshot.options ?? conn.options};
+  }
+
+  function stopReason(jobId) {
+    const job = db.prepare('SELECT cancelled, paused FROM jobs WHERE id=?').get(jobId);
+    if (!job || job.cancelled) return 'cancelled';
+    if (job.paused) return 'paused';
+    return null;
+  }
+
+  async function processFile(file) {
+    const snapshot = JSON.parse(file.settings);
+    const ext = extOf(file.name);
+    try {
+      const conn = connectionFor(file, snapshot);
+      const engine = {...settings.get('engine'), ...(snapshot.engine || {})};
+      const parsed = parse(file.original, ext);
+      let plan = file.plan ? JSON.parse(file.plan) : null;
+      if (!plan) {
+        plan = planBatches(parsed.units, engine);
+        db.prepare('UPDATE job_files SET plan=?, units_total=? WHERE id=?').run(JSON.stringify(plan), parsed.units.length, file.id);
       }
-    } finally {
-      working = false;
+      const translations = await translateUnits({
+        units: parsed.units,
+        plan,
+        engine,
+        sleep,
+        call: req => translateBatch(conn, conn.options, {...req, source: snapshot.source, target: snapshot.target}),
+        onCall: ({usage: u, ok, acceptedChars}) => usage.record({
+          uid: file.uid, job: file.job, provider: conn.type, model: conn.model || null, ok, chars: acceptedChars, usage: u,
+        }),
+        loadBatch: idx => {
+          const row = db.prepare('SELECT result FROM job_batches WHERE file_id=? AND idx=?').get(file.id, idx);
+          return row ? JSON.parse(row.result) : null;
+        },
+        saveBatch: (idx, result, meta) => {
+          db.prepare('INSERT OR REPLACE INTO job_batches(file_id, idx, result, calls, updated) VALUES(?,?,?,?,?)')
+            .run(file.id, idx, JSON.stringify(result), meta.calls, Date.now());
+        },
+        shouldStop: () => stopReason(file.job),
+        onProgress: (done, total) => db.prepare('UPDATE job_files SET units_done=?, progress=? WHERE id=?').run(done, done / total, file.id),
+      });
+      const result = rebuild(parsed, translations);
+      verifyRebuilt(file.original, result, ext);
+      db.prepare("UPDATE job_files SET state='completed', result=?, progress=1, error=NULL WHERE id=?").run(result, file.id);
+    } catch (e) {
+      if (e instanceof StopError) {
+        db.prepare('UPDATE job_files SET state=? WHERE id=?').run(e.reason === 'paused' ? 'queued' : 'cancelled', file.id);
+      } else {
+        db.prepare("UPDATE job_files SET state='failed', error=? WHERE id=?").run(String(e.message).slice(0, 200), file.id);
+      }
+    }
+  }
+
+  function tick() {
+    const max = settings.get('engine').concurrency;
+    if (running.size >= max) return;
+    const candidates = db.prepare(`SELECT f.*, j.settings, j.secret, j.uid, j.connection_id FROM job_files f JOIN jobs j ON j.id=f.job
+      WHERE f.state='queued' AND j.cancelled=0 AND j.paused=0 ORDER BY j.created, f.rowid LIMIT ?`).all(max + running.size);
+    for (const file of candidates) {
+      if (running.size >= max) break;
+      if (running.has(file.id)) continue;
+      running.add(file.id);
+      db.prepare("UPDATE job_files SET state='running', error=NULL WHERE id=?").run(file.id);
+      processFile(file)
+        .catch(e => log('Worker failure: ' + e.message))
+        .finally(() => running.delete(file.id));
     }
   }
 
   function recover() {
     db.prepare(`UPDATE job_files SET state='cancelled' WHERE state IN ('queued','running') AND job IN (SELECT id FROM jobs WHERE cancelled=1)`).run();
-    return db.prepare("UPDATE job_files SET state='queued', progress=0 WHERE state='running'").run().changes;
+    return db.prepare("UPDATE job_files SET state='queued' WHERE state='running'").run().changes;
   }
 
   function cleanup(ownerId) {
@@ -82,7 +116,13 @@ export function createQueue(db, {config, sealer, settings, connections, log = co
   function start(ownerId) {
     recover();
     const timers = [
-      setInterval(() => work().catch(e => log('Worker failure: ' + e.message)), 350),
+      setInterval(() => {
+        try {
+          tick();
+        } catch (e) {
+          log('Worker failure: ' + e.message);
+        }
+      }, 300),
       setInterval(() => {
         try {
           const owner = ownerId();
@@ -95,20 +135,15 @@ export function createQueue(db, {config, sealer, settings, connections, log = co
     timers.forEach(t => t.unref());
   }
 
-  function usedToday(uid) {
-    const used = db.prepare('SELECT coalesce(sum(chars),0) AS n FROM usage_events WHERE uid=? AND day=?').get(uid, today()).n;
-    const pending = db.prepare(`SELECT coalesce(sum(coalesce(f.chars, length(f.original))),0) AS n FROM job_files f JOIN jobs j ON j.id=f.job
-      WHERE j.uid=? AND f.state IN ('queued','running')`).get(uid).n;
-    return used + pending;
-  }
-
   function view(job) {
     return {
       id: job.id,
       created: job.created,
       settings: JSON.parse(job.settings),
       cancelled: !!job.cancelled,
-      files: db.prepare('SELECT id, name, output, state, progress, error FROM job_files WHERE job=? ORDER BY rowid').all(job.id),
+      paused: !!job.paused,
+      files: db.prepare('SELECT id, name, output, state, progress, error, units_done AS unitsDone, units_total AS unitsTotal FROM job_files WHERE job=? ORDER BY rowid').all(job.id),
+      cost: db.prepare('SELECT sum(cost) AS cost, max(currency) AS currency, sum(input_tokens) AS input, sum(output_tokens) AS output FROM usage_events WHERE job=?').get(job.id),
     };
   }
 
@@ -152,10 +187,14 @@ export function createQueue(db, {config, sealer, settings, connections, log = co
       return {name: f.name, text: f.text, output, chars};
     });
     const limit = settings.get('limits').dailyChars;
-    if (usedToday(uid) + total > limit) throw fail(429, 'Daily character limit exceeded');
+    if (usage.charsToday(uid) + usage.pendingChars(uid) + total > limit) throw fail(429, 'Daily character limit exceeded');
 
     const id = newId();
-    const snapshot = {connectionId: conn.id, provider: conn.type, providerName: conn.name, model: conn.model, source: b.source, target: b.target, suffix: b.suffix};
+    const snapshot = {
+      connectionId: conn.id, provider: conn.type, providerName: conn.name, model: conn.model,
+      options: conn.options, engine: settings.get('engine'),
+      source: b.source, target: b.target, suffix: b.suffix,
+    };
     transaction(db, () => {
       db.prepare('INSERT INTO jobs(id,uid,created,settings,connection_id) VALUES(?,?,?,?,?)').run(id, uid, Date.now(), JSON.stringify(snapshot), conn.id);
       const insert = db.prepare('INSERT INTO job_files(id,job,name,original,output,chars) VALUES(?,?,?,?,?,?)');
@@ -166,17 +205,27 @@ export function createQueue(db, {config, sealer, settings, connections, log = co
 
   function cancel(uid, id) {
     own(uid, id);
-    db.prepare('UPDATE jobs SET cancelled=1 WHERE id=?').run(id);
+    db.prepare('UPDATE jobs SET cancelled=1, paused=0 WHERE id=?').run(id);
     db.prepare("UPDATE job_files SET state='cancelled' WHERE job=? AND state='queued'").run(id);
+  }
+
+  function pause(uid, id) {
+    own(uid, id);
+    db.prepare('UPDATE jobs SET paused=1 WHERE id=? AND cancelled=0').run(id);
+  }
+
+  function resume(uid, id) {
+    own(uid, id);
+    db.prepare('UPDATE jobs SET paused=0 WHERE id=?').run(id);
   }
 
   function retry(uid, id) {
     own(uid, id);
     const pending = db.prepare(`SELECT coalesce(sum(coalesce(chars, length(original))),0) AS n FROM job_files
       WHERE job=? AND state IN ('failed','cancelled')`).get(id).n;
-    if (usedToday(uid) + pending > settings.get('limits').dailyChars) throw fail(429, 'Daily character limit exceeded');
-    db.prepare('UPDATE jobs SET cancelled=0 WHERE id=?').run(id);
-    db.prepare("UPDATE job_files SET state='queued', error=NULL, progress=0 WHERE job=? AND state IN ('failed','cancelled')").run(id);
+    if (usage.charsToday(uid) + usage.pendingChars(uid) + pending > settings.get('limits').dailyChars) throw fail(429, 'Daily character limit exceeded');
+    db.prepare('UPDATE jobs SET cancelled=0, paused=0 WHERE id=?').run(id);
+    db.prepare("UPDATE job_files SET state='queued', error=NULL WHERE job=? AND state IN ('failed','cancelled')").run(id);
   }
 
   function remove(uid, id) {
@@ -208,13 +257,5 @@ export function createQueue(db, {config, sealer, settings, connections, log = co
     db.prepare('UPDATE job_files SET result=? WHERE id=?').run(text, fileId);
   }
 
-  function stats(uid) {
-    return {
-      today: db.prepare('SELECT coalesce(sum(chars),0) AS n FROM usage_events WHERE uid=? AND day=?').get(uid, today()).n,
-      pending: usedToday(uid) - db.prepare('SELECT coalesce(sum(chars),0) AS n FROM usage_events WHERE uid=? AND day=?').get(uid, today()).n,
-      limit: settings.get('limits').dailyChars,
-    };
-  }
-
-  return {start, work, recover, cleanup, list, view, own, create, cancel, retry, remove, readFileResult, editFile, stats};
+  return {start, tick, recover, cleanup, list, view, own, create, cancel, pause, resume, retry, remove, readFileResult, editFile, running};
 }

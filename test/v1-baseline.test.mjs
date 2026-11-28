@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {translateFile, parse, outputName} from '../src/server/subtitles.mjs';
 
-const upper = async items => items.map(x => x.toUpperCase());
+const upper = async items => items.map(x => x.replace(/<x\d+\/>|[^<]+/g, m => (m.startsWith('<x') ? m : m.toUpperCase())));
 
 function recorder() {
   const sent = [];
@@ -51,22 +51,6 @@ test('Pusty plik zgłasza błąd', () => {
   assert.throws(() => parse('', 'srt'), /No supported dialogue/);
 });
 
-test('Zła liczba linii od modelu: porcja jest dzielona i tłumaczona ponownie', async () => {
-  let srt = '';
-  for (let i = 1; i <= 10; i++) srt += `${i}\n00:00:0${i % 10},000 --> 00:00:0${i % 10},500\nLine ${i}\n\n`;
-  const flaky = async t => (t.length > 3 ? t.slice(1) : t.map(x => 'PL ' + x));
-  const out = await translateFile(srt, 'srt', flaky);
-  assert.equal((out.match(/PL Line/g) || []).length, 10);
-});
-
-test('Anulowanie i błąd HTTP dostawcy przerywają tłumaczenie bez ponawiania', async () => {
-  const src = '1\n00:00:01,000 --> 00:00:02,000\nA\n\n2\n00:00:03,000 --> 00:00:04,000\nB\n';
-  let calls = 0;
-  await assert.rejects(translateFile(src, 'srt', async () => { calls++; throw Error('Provider HTTP 429: limit'); }), /429/);
-  assert.equal(calls, 1);
-  await assert.rejects(translateFile(src, 'srt', async () => { throw Error('Cancelled'); }), /Cancelled/);
-});
-
 test('Nazwy: sufiks przed rozszerzeniem', () => {
   assert.equal(outputName('EP01.srt', '.PL'), 'EP01.PL.srt');
   assert.equal(outputName('EP01.ass', '_Polish'), 'EP01_Polish.ass');
@@ -74,25 +58,25 @@ test('Nazwy: sufiks przed rozszerzeniem', () => {
   assert.throws(() => outputName('a.txt', '.PL'));
 });
 
-test('ZNANY BŁĄD: SRT bez pustej linii między cue - numer cue trafia do tłumaczenia', {todo: 'naprawić w parserze 2.0'}, async () => {
+test('NAPRAWIONE: SRT bez pustej linii między cue - numer cue nie trafia do tłumaczenia', async () => {
   const r = recorder();
   await translateFile('1\n00:00:01,000 --> 00:00:02,000\nHello\n2\n00:00:03,000 --> 00:00:04,000\nBye\n', 'srt', r.fn);
   assert.deepEqual(r.sent, ['Hello', 'Bye']);
 });
 
-test('ZNANY BŁĄD: ASS rysunki \\p1 są wysyłane do tłumaczenia', {todo: 'naprawić w parserze 2.0'}, async () => {
+test('NAPRAWIONE: ASS rysunki \\p1 nie są wysyłane do tłumaczenia', async () => {
   const r = recorder();
   await translateFile('[Events]\nFormat: Layer, Start, End, Style, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Default,{\\p1}m 0 0 l 10 0{\\p0}Hi\n', 'ass', r.fn);
   assert.deepEqual(r.sent, ['Hi']);
 });
 
-test('OGRANICZENIE: wielowierszowy dialog jest tłumaczony linia po linii', {todo: 'cały cue jako jedna jednostka w 2.0'}, async () => {
+test('NAPRAWIONE: wielowierszowy dialog jest jedną jednostką', async () => {
   const r = recorder();
   await translateFile('1\n00:00:01,000 --> 00:00:02,000\nI think that\nwe should go.\n', 'srt', r.fn);
   assert.equal(r.sent.length, 1);
 });
 
-test('OGRANICZENIE: tekst rozdzielony tagami jest wysyłany w kawałkach', {todo: 'placeholdery dla tagów w 2.0'}, async () => {
+test('NAPRAWIONE: tekst z tagami jest jedną jednostką z placeholderami', async () => {
   const r = recorder();
   await translateFile('1\n00:00:01,000 --> 00:00:02,000\nI <i>really</i> mean it\n', 'srt', r.fn);
   assert.equal(r.sent.length, 1);

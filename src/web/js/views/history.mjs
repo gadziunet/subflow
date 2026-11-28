@@ -21,10 +21,12 @@ export function render(container) {
     }
   };
 
-  function stateBadge(file) {
+  function stateBadge(file, job) {
     const pct = Math.round(file.progress * 100);
-    const label = t('state.' + file.state) + (file.state === 'running' ? ` ${pct}%` : '');
-    return h('span', {class: 'badge state-' + file.state}, label);
+    const paused = job.paused && file.state === 'queued';
+    const label = paused ? t('state.paused') : t('state.' + file.state) + (file.state === 'running' ? ` ${pct}%` : '');
+    const units = file.unitsTotal && file.state !== 'completed' ? h('small', {class: 'block muted'}, t('history.units', {done: file.unitsDone, total: file.unitsTotal})) : null;
+    return h('div', {class: 'state'}, h('span', {class: 'badge state-' + (paused ? 'paused' : file.state)}, label), units);
   }
 
   function openEditor(job, file, data) {
@@ -67,8 +69,14 @@ export function render(container) {
       h('header', {class: 'job-head'},
         h('div', {},
           h('h2', {}, formatDate(job.created, language())),
-          h('small', {class: 'muted'}, `${engine} · ${languageName(s.source)} → ${languageName(s.target)} · ${t('history.files', {done: done.length, total: job.files.length})}`)),
+          h('small', {class: 'muted'}, `${engine} · ${languageName(s.source)} → ${languageName(s.target)} · ${t('history.files', {done: done.length, total: job.files.length})}`),
+          job.cost?.input || job.cost?.cost ? h('small', {class: 'block muted'}, [
+            job.cost.input ? t('history.tokens', {input: job.cost.input, output: job.cost.output ?? 0}) : null,
+            job.cost.cost !== null ? t('history.cost', {cost: Number(job.cost.cost).toFixed(4), currency: job.cost.currency || ''}) : null,
+          ].filter(Boolean).join(' · ')) : null),
         h('div', {class: 'actions'},
+          active && !job.paused ? h('button', {onclick: run(async () => { await api('POST', base + '/pause', {}); await refresh(); })}, t('history.pause')) : null,
+          active && job.paused ? h('button', {class: 'primary', onclick: run(async () => { await api('POST', base + '/resume', {}); await refresh(); })}, t('history.resume')) : null,
           active ? h('button', {onclick: run(async () => { await api('POST', base + '/cancel', {}); await refresh(); })}, t('history.cancel')) : null,
           failed ? h('button', {onclick: run(async () => { await api('POST', base + '/retry', {}); await refresh(); })}, t('history.retry')) : null,
           done.length ? h('button', {onclick: run(async () => {
@@ -83,7 +91,7 @@ export function render(container) {
           })}, t('common.delete')))),
       h('ul', {class: 'file-list'}, job.files.map(f => h('li', {class: 'file'},
         h('div', {class: 'file-info'}, h('strong', {}, f.output), h('small', {class: 'muted'}, f.name), f.error ? h('small', {class: 'error'}, errorText(f.error)) : null),
-        stateBadge(f),
+        stateBadge(f, job),
         f.state === 'completed' ? h('div', {class: 'actions'},
           h('button', {onclick: run(async () => {
             const x = await api('GET', `${base}/files/${f.id}`);

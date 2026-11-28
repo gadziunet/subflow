@@ -73,4 +73,50 @@ export const migrations = [
       if (owners > 1) throw Error('More than one admin account found; cannot choose the owner automatically');
     },
   },
+  {
+    version: 3,
+    name: 'SubFlow 2.0 engine: batches with checkpoints, model options, token usage, prices, pause',
+    up(db) {
+      db.exec(`
+        ALTER TABLE provider_connections ADD COLUMN options TEXT;
+        UPDATE provider_connections SET options = CASE WHEN type IN ('scaleway','openai-compatible','gemini') THEN '{"temperature":0.2}' ELSE '{}' END;
+
+        ALTER TABLE jobs ADD COLUMN paused INTEGER NOT NULL DEFAULT 0;
+
+        ALTER TABLE job_files ADD COLUMN plan TEXT;
+        ALTER TABLE job_files ADD COLUMN units_total INTEGER;
+        ALTER TABLE job_files ADD COLUMN units_done INTEGER NOT NULL DEFAULT 0;
+
+        CREATE TABLE job_batches(
+          file_id TEXT NOT NULL REFERENCES job_files(id) ON DELETE CASCADE,
+          idx INTEGER NOT NULL,
+          result TEXT NOT NULL,
+          calls INTEGER NOT NULL DEFAULT 1,
+          updated INTEGER NOT NULL,
+          PRIMARY KEY(file_id, idx)
+        );
+
+        ALTER TABLE usage_events ADD COLUMN reasoning_tokens INTEGER;
+        ALTER TABLE usage_events ADD COLUMN cached_tokens INTEGER;
+        ALTER TABLE usage_events ADD COLUMN cost REAL;
+        ALTER TABLE usage_events ADD COLUMN currency TEXT;
+        ALTER TABLE usage_events ADD COLUMN ok INTEGER NOT NULL DEFAULT 1;
+        ALTER TABLE usage_events ADD COLUMN kind TEXT NOT NULL DEFAULT 'translate';
+
+        CREATE TABLE model_prices(
+          id TEXT PRIMARY KEY,
+          provider TEXT NOT NULL,
+          model TEXT NOT NULL DEFAULT '',
+          unit TEXT NOT NULL,
+          input REAL NOT NULL,
+          output REAL NOT NULL DEFAULT 0,
+          currency TEXT NOT NULL,
+          updated INTEGER NOT NULL,
+          UNIQUE(provider, model)
+        );
+
+        CREATE INDEX idx_usage_events_job ON usage_events(job);
+      `);
+    },
+  },
 ];

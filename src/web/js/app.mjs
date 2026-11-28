@@ -4,8 +4,9 @@ import {t, setLanguage, errorText} from './i18n.mjs';
 import * as translateView from './views/translate.mjs';
 import * as historyView from './views/history.mjs';
 import * as settingsView from './views/settings.mjs';
+import * as usageView from './views/usage.mjs';
 
-const views = {translate: translateView, history: historyView, settings: settingsView};
+const views = {translate: translateView, history: historyView, usage: usageView, settings: settingsView};
 const root = document.getElementById('app');
 let cleanup = null;
 
@@ -68,6 +69,7 @@ function render() {
     h('nav', {'aria-label': t('nav.label')},
       navLink('translate', t('nav.translate'), name),
       navLink('history', t('nav.history'), name),
+      navLink('usage', t('nav.usage'), name),
       navLink('settings', t('nav.settings'), name)),
     h('button', {class: 'link', id: 'logout', onclick: async () => {
       await api('POST', '/api/auth/logout', {}).catch(() => {});

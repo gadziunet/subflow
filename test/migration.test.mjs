@@ -42,8 +42,8 @@ test('Migracja 1.x -> 2.0: kopia, właściciel, archiwum, stany, zużycie', asyn
   const result = migrate(db, dir, m => logs.push(m));
 
   assert.equal(result.from, 0);
-  assert.equal(result.to, 2);
-  assert.equal(schemaVersion(db), 2);
+  assert.equal(result.to, 3);
+  assert.equal(schemaVersion(db), 3);
   assert.ok(result.backup && result.backup.includes('subflow-v1-'));
 
   const users = Object.fromEntries(db.prepare('SELECT name, role FROM users').all().map(u => [u.name, u.role]));
@@ -110,9 +110,32 @@ test('Nowa instalacja: schemat tworzony od zera, bez kopii', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'subflow-mig-'));
   const db = new DatabaseSync(join(dir, 'subflow.sqlite'));
   const result = migrate(db, dir, () => {});
-  assert.equal(result.to, 2);
+  assert.equal(result.to, 3);
   assert.equal(result.backup, null);
   assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name='provider_connections'").get());
+  db.close();
+  await rm(dir, {recursive: true, force: true});
+});
+
+test('Migracja 2 -> 3: kopia, opcje dostawców, tabele partii i cen', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'subflow-mig-'));
+  const db = new DatabaseSync(join(dir, 'subflow.sqlite'));
+  const {migrations} = await import('../src/server/migrations.mjs');
+  db.exec('CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at INTEGER NOT NULL)');
+  for (const m of migrations.filter(m => m.version <= 2)) {
+    m.up(db);
+    db.prepare('INSERT INTO schema_migrations VALUES(?,?,?)').run(m.version, m.name, 1);
+  }
+  db.exec(`INSERT INTO users VALUES('a1','admin','x','owner',0);
+    INSERT INTO provider_connections(id,name,type,base_url,model,active,source,created,updated) VALUES('p1','S','scaleway','https://api.example.com/v1','m',1,'ui',1,1);
+    INSERT INTO provider_connections(id,name,type,base_url,model,active,source,created,updated) VALUES('p2','D','deepl','https://api.example.com','',1,'ui',1,1);`);
+  const result = migrate(db, dir, () => {});
+  assert.equal(result.from, 2);
+  assert.equal(result.to, 3);
+  assert.ok(result.backup.includes('subflow-schema2-'));
+  assert.equal(db.prepare("SELECT options FROM provider_connections WHERE id='p1'").get().options, '{"temperature":0.2}');
+  assert.equal(db.prepare("SELECT options FROM provider_connections WHERE id='p2'").get().options, '{}');
+  for (const t of ['job_batches', 'model_prices']) assert.ok(db.prepare('SELECT 1 FROM sqlite_master WHERE name=?').get(t), t);
   db.close();
   await rm(dir, {recursive: true, force: true});
 });

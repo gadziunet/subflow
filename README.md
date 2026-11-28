@@ -2,7 +2,7 @@
 
 Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę: Scaleway AI, OpenAI, dowolne API zgodne z OpenAI (np. Ollama), Gemini, DeepL, Google Cloud Translation albo własny LibreTranslate. Aplikacja do samodzielnego hostowania, dla jednego właściciela, z własnymi kluczami API.
 
-> **Status: 2.0.0-alpha.1.** Wersja rozwojowa (gałąź `v2`). Stabilna wersja to 1.0.7 na gałęzi `main`. Plan i stan prac: `CLAUDE.md`, `docs/v2/`.
+> **Status: 2.0.0-alpha.2.** Wersja rozwojowa (gałąź `v2`). Stabilna wersja to 1.0.7 na gałęzi `main`. Plan i stan prac: `CLAUDE.md`, `docs/v2/`.
 
 ## Co działa
 
@@ -10,6 +10,10 @@ Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę: Scaleway AI
 - Wynik w UTF-8 z BOM — poprawne polskie znaki w odtwarzaczach i telewizorach. Pobieranie pojedynczo lub jako ZIP.
 - Trwała kolejka zadań, historia, ponawianie błędów, edytor wyniku.
 - Dostawcy i klucze API w panelu ustawień: klucz szyfrowany na serwerze, nigdy nie wraca do przeglądarki. Test połączenia sprawdza klucz i pobiera listę modeli bez płatnego tłumaczenia.
+- Dialogi z tagami i w kilku liniach tłumaczone jako całość; formatowanie, czasy i rysunki ASS wracają bez zmian. Kontekst poprzednich dialogów.
+- Zapis postępu po każdej partii, pauza i wznawianie, ponawianie tylko błędnych dialogów, kilka plików równolegle.
+- Parametry modelu i własny prompt w panelu, zakładka Silnik, płatny test próbki.
+- Wykorzystanie API: tokeny i szacowany koszt według Twojego cennika.
 - Interfejs po polsku i angielsku, motyw jasny, ciemny lub systemowy.
 - Jeden właściciel, bez rejestracji. Logowanie z ochroną CSRF i limitem prób.
 
@@ -78,9 +82,9 @@ docker compose stop
 
 ## Ograniczenia tej wersji
 
-- Dialog w kilku liniach jest tłumaczony linia po linii, a tekst rozdzielony tagami (np. kursywą) w kawałkach. Poprawka w Etapie 2.
-- Brak kontekstu poprzednich dialogów, słowników, profili i rozliczania kosztów w tokenach. Limit dzienny liczy znaki dialogów.
-- Po restarcie aplikacji przerwany plik jest tłumaczony od początku.
+- Brak słowników, profili tłumaczeń, dry run z wyceną przed startem i limitów budżetu w walucie. Limit dzienny liczy znaki dialogów.
+- Restart w trakcie zapytania może powtórzyć jedną partię (i jej koszt) — zapisane partie nie są powtarzane.
+- Postęp odświeżany co 2 s (bez SSE).
 - Przeglądarka folderów z filmami (Media Browser) i integracja z Emby są zaplanowane na kolejne etapy.
 - Obraz Docker z gałęzi `v2` nie był testowany na prawdziwym hoście (CI buduje obraz, testy działają na Node 24).
 

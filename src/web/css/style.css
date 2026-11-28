@@ -94,6 +94,15 @@ small { font-size: 13px; }
 .state-completed { color: var(--ok); }
 .state-failed { color: var(--error); }
 .state-cancelled { color: var(--muted); }
+.state-paused { color: var(--warn); border-style: dashed; }
+.state { text-align: right; }
+.block { display: block; }
+.advanced { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px; }
+.advanced summary { cursor: pointer; font-weight: 600; }
+textarea.prompt, textarea.extra { height: auto; font: 13px/1.45 ui-monospace, monospace; }
+.sample-out { padding: 10px 12px; background: var(--bg); border-radius: 8px; overflow-wrap: anywhere; }
+.table-wrap { overflow-x: auto; }
+td small.block { margin-top: 2px; }
 
 .status { min-height: 1.5em; margin: 10px 0 0; }
 .status.error, .error { color: var(--error); }

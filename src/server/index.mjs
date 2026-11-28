@@ -7,6 +7,7 @@ import {createSettings} from './settings.mjs';
 import {createConnections} from './connections.mjs';
 import {createQueue} from './queue.mjs';
 import {createArchive} from './archive.mjs';
+import {createUsage} from './usage.mjs';
 import {createRoutes, handleApi} from './routes.mjs';
 import {sendJson, securityHeaders, serveStatic} from './http.mjs';
 
@@ -18,14 +19,15 @@ const sealer = createSealer(config.secret);
 const auth = createAuth(db, config);
 const settings = createSettings(db, config);
 const connections = createConnections(db, sealer, settings);
-const queue = createQueue(db, {config, sealer, settings, connections, log});
+const usage = createUsage(db, settings);
+const queue = createQueue(db, {config, sealer, settings, connections, usage, log});
 const archive = createArchive(db);
 
 if (auth.bootstrapOwner()) log(`Owner account created: ${config.adminUser}`);
 const seeded = connections.seedFromEnv(log);
 if (seeded) log(`Provider connections imported from env: ${seeded}`);
 
-const router = createRoutes({config, auth, settings, connections, queue, archive});
+const router = createRoutes({config, auth, settings, connections, queue, archive, usage});
 queue.start(() => auth.owner()?.id);
 setInterval(() => auth.cleanup(), 60000).unref();
 

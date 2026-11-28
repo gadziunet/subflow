@@ -13,9 +13,14 @@ function sources(dir) {
 }
 
 const dynamic = {
-  'nav.': ['translate', 'history', 'settings'],
+  'nav.': ['translate', 'history', 'usage', 'settings'],
+  'params.': ['temperature', 'top_p', 'max_tokens', 'presence_penalty', 'frequency_penalty', 'seed', 'timeout', 'reasoning_effort']
+    .flatMap(k => [k, k + 'Hint']),
+  'engine.': ['batchSize', 'batchChars', 'context', 'concurrency', 'retries'].flatMap(k => [k, k + 'Hint']),
+  'usage.col.': ['provider', 'calls', 'chars', 'input', 'output', 'reasoning', 'cost'],
+  'prices.col.': ['provider', 'model', 'price', 'updated', 'actions'],
   'state.': ['queued', 'running', 'completed', 'failed', 'cancelled'],
-  'settings.tab.': ['general', 'providers', 'limits', 'security', 'archive', 'about'],
+  'settings.tab.': ['general', 'providers', 'engine', 'limits', 'security', 'archive', 'about'],
   'providers.testFail.': ['auth', 'not_found', 'rate_limit', 'server', 'request', 'network', 'timeout', 'invalid'],
   'encoding.': ['utf8', 'windows-1250', 'iso-8859-2', 'windows-1252', 'windows-1251', 'windows-874', 'shift_jis', 'euc-kr', 'gbk', 'big5'],
 };

@@ -1,6 +1,6 @@
 import {newId} from './crypto.mjs';
 import {fail} from './http.mjs';
-import {providerTypes, envConnections} from './providers.mjs';
+import {providerTypes, envConnections, validateOptions} from './providers.mjs';
 
 export function createConnections(db, sealer, settings) {
   function toPublic(row) {
@@ -20,6 +20,7 @@ export function createConnections(db, sealer, settings) {
       hasKey: !!row.secret,
       keyHint,
       source: row.source,
+      options: row.options ? JSON.parse(row.options) : {},
       updated: row.updated,
     };
   }
@@ -38,6 +39,15 @@ export function createConnections(db, sealer, settings) {
     if (type.kind === 'llm' && (typeof c.model !== 'string' || !c.model.trim() || c.model.length > 200)) throw fail(400, 'Model is required');
     if (typeof c.model === 'string' && c.model.length > 200) throw fail(400, 'Invalid model');
     if (type.keyRequired && !c.hasKey) throw fail(400, 'API key is required');
+  }
+
+  function options(type, input, fallback) {
+    if (input === undefined) return fallback;
+    try {
+      return validateOptions(type, input);
+    } catch (e) {
+      throw fail(400, e.message);
+    }
   }
 
   function list() {
@@ -62,10 +72,11 @@ export function createConnections(db, sealer, settings) {
       hasKey: !!key,
     };
     validate(c);
+    const opts = options(c.type, input?.options, {...type.defaults});
     const id = newId();
     const now = Date.now();
-    db.prepare(`INSERT INTO provider_connections(id,name,type,base_url,secret,model,active,source,created,updated)
-      VALUES(?,?,?,?,?,?,?,?,?,?)`).run(id, c.name, c.type, c.baseUrl, key ? sealer.seal(key) : null, c.model, input?.active === false ? 0 : 1, source, now, now);
+    db.prepare(`INSERT INTO provider_connections(id,name,type,base_url,secret,model,active,source,created,updated,options)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(id, c.name, c.type, c.baseUrl, key ? sealer.seal(key) : null, c.model, input?.active === false ? 0 : 1, source, now, now, JSON.stringify(opts));
     return toPublic(row(id));
   }
 
@@ -83,9 +94,10 @@ export function createConnections(db, sealer, settings) {
       hasKey: !!secret,
     };
     validate(c);
+    const opts = options(c.type, input.options, current.options ? JSON.parse(current.options) : {});
     const active = typeof input.active === 'boolean' ? +input.active : current.active;
-    db.prepare('UPDATE provider_connections SET name=?, base_url=?, secret=?, model=?, active=?, updated=? WHERE id=?')
-      .run(c.name, c.baseUrl, secret, c.model, active, Date.now(), id);
+    db.prepare('UPDATE provider_connections SET name=?, base_url=?, secret=?, model=?, active=?, options=?, updated=? WHERE id=?')
+      .run(c.name, c.baseUrl, secret, c.model, active, JSON.stringify(opts), Date.now(), id);
     return toPublic(row(id));
   }
 
@@ -99,7 +111,10 @@ export function createConnections(db, sealer, settings) {
 
   function resolve(id) {
     const r = row(id);
-    return {id: r.id, name: r.name, type: r.type, baseUrl: r.base_url, model: r.model, active: !!r.active, key: r.secret ? sealer.unseal(r.secret) : ''};
+    return {
+      id: r.id, name: r.name, type: r.type, baseUrl: r.base_url, model: r.model, active: !!r.active,
+      options: r.options ? JSON.parse(r.options) : {}, key: r.secret ? sealer.unseal(r.secret) : '',
+    };
   }
 
   function seedFromEnv(log = console.log) {

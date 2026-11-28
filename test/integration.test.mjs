@@ -27,9 +27,15 @@ function mockProvider() {
       return res.end(JSON.stringify({data: [{id: 'model-a'}, {id: 'model-b'}]}));
     }
     if (req.method === 'POST' && req.url === '/v1/chat/completions') {
-      const content = JSON.parse(body).messages[0].content;
-      const items = JSON.parse(content.slice(content.indexOf('Input: ') + 7));
-      return res.end(JSON.stringify({choices: [{message: {content: JSON.stringify({translations: items.map(x => 'PL ' + x)})}}]}));
+      const b = JSON.parse(body);
+      seen.bodies = (seen.bodies || []).concat([b]);
+      const {items} = JSON.parse(b.messages[1].content);
+      if (seen.delay) await new Promise(r => setTimeout(r, seen.delay));
+      const translations = items.map(x => ({id: x.id, text: 'PL ' + x.text}));
+      return res.end(JSON.stringify({
+        choices: [{message: {content: JSON.stringify({translations})}, finish_reason: 'stop'}],
+        usage: {prompt_tokens: 1000, completion_tokens: 200},
+      }));
     }
     res.statusCode = 404;
     res.end(JSON.stringify({error: {message: 'not here'}}));
@@ -162,7 +168,7 @@ test('SubFlow 2.0: logowanie, CSRF, dostawcy, zadania, edycja, hasło, restart',
     assert.equal((await c.call('PUT', fileUrl, {text: 'no dialogue'})).status, 400);
 
     const usage = await c.call('GET', '/api/usage');
-    assert.equal(usage.body.today, 'HelloZażółć'.length);
+    assert.equal(usage.body.limits.today, 'HelloZażółć'.length);
     await c.call('PATCH', '/api/settings', {limits: {dailyChars: 12}});
     assert.equal((await c.call('POST', '/api/jobs', {connectionId: scw.id, source: 'en', target: 'pl', suffix: '.PL', files: [{name: 'b.srt', text: srt}]})).status, 429);
 
@@ -209,4 +215,90 @@ test('Pierwszy start bez ADMIN_PASSWORD zatrzymuje się z komunikatem', async ()
   assert.notEqual(code, 0);
   assert.match(err, /ADMIN_PASSWORD/);
   await rm(dir, {recursive: true, force: true});
+});
+
+test('Etap 2: pauza, restart w trakcie, wznowienie z checkpointu, tokeny, koszty, próbka', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'subflow-'));
+  const {server: mock, seen} = mockProvider();
+  const mockPort = await listen(mock);
+  const port = await freePort();
+  const env = {SCALEWAY_API_KEY: SECRET_KEY, SCALEWAY_BASE_URL: `http://127.0.0.1:${mockPort}/v1`, SCALEWAY_MODEL: 'model-a'};
+  let app = await startApp(dir, port, env);
+  try {
+    const c = client(port);
+    await c.login();
+    const scw = (await c.call('GET', '/api/providers')).body.connections[0];
+    assert.equal((await c.call('PATCH', '/api/providers/' + scw.id, {options: {temperature: 9}})).status, 400);
+    assert.equal((await c.call('PATCH', '/api/providers/' + scw.id, {options: {extra: '{"model":"x"}'}})).status, 400);
+    const upd = await c.call('PATCH', '/api/providers/' + scw.id, {options: {temperature: 0.3, max_tokens: 2048, prompt: 'Styl testowy'}});
+    assert.deepEqual(upd.body.options, {temperature: 0.3, max_tokens: 2048, prompt: 'Styl testowy'});
+    assert.equal((await c.call('PATCH', '/api/settings', {engine: {batchSize: 0}})).status, 400);
+    assert.equal((await c.call('PATCH', '/api/settings', {engine: {batchSize: 10, context: 3, concurrency: 1}})).status, 200);
+    assert.equal((await c.call('POST', '/api/prices', {provider: 'scaleway', model: 'model-a', input: 0.5, output: 1.5, currency: 'EUR'})).status, 200);
+
+    let srt = '';
+    for (let i = 1; i <= 60; i++) srt += `${i}\n00:00:${String(i % 60).padStart(2, '0')},000 --> 00:00:${String(i % 60).padStart(2, '0')},900\nLine ${i}\nsecond <i>part</i>\n\n`;
+    seen.bodies = [];
+    seen.delay = 150;
+    const job = await c.call('POST', '/api/jobs', {connectionId: scw.id, source: 'en', target: 'pl', suffix: '.PL', files: [{name: 'long.srt', text: srt}]});
+    assert.equal(job.status, 201);
+    let view;
+    for (let i = 0; i < 100; i++) {
+      view = (await c.call('GET', '/api/jobs/' + job.body.id)).body;
+      if (view.files[0].unitsDone >= 20) break;
+      await new Promise(r => setTimeout(r, 50));
+    }
+    assert.equal((await c.call('POST', `/api/jobs/${job.body.id}/pause`, {})).status, 200);
+    for (let i = 0; i < 50; i++) {
+      view = (await c.call('GET', '/api/jobs/' + job.body.id)).body;
+      if (view.files[0].state === 'queued') break;
+      await new Promise(r => setTimeout(r, 50));
+    }
+    assert.equal(view.paused, true);
+    assert.equal(view.files[0].state, 'queued');
+    const doneBefore = view.files[0].unitsDone;
+    assert.ok(doneBefore > 0 && doneBefore < 60, 'paused in the middle: ' + doneBefore);
+    assert.equal(view.settings.options.prompt, 'Styl testowy', 'job keeps a snapshot of options');
+    assert.equal(view.settings.engine.batchSize, 10);
+
+    app.child.kill();
+    await once(app.child, 'exit');
+    app = await startApp(dir, port, env);
+    const d = client(port);
+    await d.login();
+    await d.call('PATCH', '/api/providers/' + scw.id, {options: {temperature: 1.5, prompt: 'Zmieniony'}});
+    assert.equal((await d.call('POST', `/api/jobs/${job.body.id}/resume`, {})).status, 200);
+    for (let i = 0; i < 200; i++) {
+      view = (await d.call('GET', '/api/jobs/' + job.body.id)).body;
+      if (view.files[0].state === 'completed' || view.files[0].state === 'failed') break;
+      await new Promise(r => setTimeout(r, 50));
+    }
+    assert.equal(view.files[0].state, 'completed', JSON.stringify(view.files[0]));
+    const translatedIds = seen.bodies.flatMap(b => JSON.parse(b.messages[1].content).items.map(i => i.id));
+    assert.equal(translatedIds.length, 60, 'every dialogue sent exactly once');
+    assert.equal(new Set(translatedIds).size, 60);
+    assert.equal(seen.bodies.at(-1).temperature, 0.3, 'snapshot options used after restart');
+    assert.match(seen.bodies.at(-1).messages[0].content, /^Styl testowy/);
+    assert.ok(JSON.parse(seen.bodies.at(-1).messages[1].content).context.length > 0, 'context is sent');
+    const result = (await d.call('GET', `/api/jobs/${job.body.id}/files/${view.files[0].id}`)).body.text;
+    assert.match(result, /^1\n00:00:01,000 --> 00:00:01,900\nPL Line 1\nsecond <i>part<\/i>\n/);
+
+    const usage = (await d.call('GET', '/api/usage')).body;
+    const row = usage.day.find(r => r.provider === 'scaleway' && r.model === 'model-a');
+    assert.equal(row.calls, 6);
+    assert.equal(row.input, 6000);
+    assert.equal(row.output, 1200);
+    assert.equal(row.currency, 'EUR');
+    assert.ok(Math.abs(row.cost - 6 * (1000 * 0.5 + 200 * 1.5) / 1e6) < 1e-12);
+    assert.ok(Math.abs(view.cost.cost - row.cost) < 1e-12, 'cost per job');
+
+    const sample = await d.call('POST', `/api/providers/${scw.id}/sample`, {text: 'Good morning', source: 'en', target: 'pl'});
+    assert.equal(sample.body.ok, true);
+    assert.equal(sample.body.text, 'PL Good morning');
+    assert.equal(sample.body.usage.input, 1000);
+  } finally {
+    app.child.kill();
+    mock.close();
+    await rm(dir, {recursive: true, force: true});
+  }
 });
