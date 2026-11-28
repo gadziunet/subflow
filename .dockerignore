@@ -3,6 +3,5 @@
 .github
 node_modules
 data
-test
 docs
 CLAUDE.md

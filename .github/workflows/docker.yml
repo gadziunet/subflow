@@ -33,7 +33,42 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm test
 
+      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
+
+      - name: Obraz testowy (amd64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: runtime
+          load: true
+          tags: subflow:ci
+          cache-from: type=gha
+
+      - name: Test Docker Compose (start, healthcheck, trwałość wolumenu)
+        run: |
+          printf 'APP_SECRET=%s\nADMIN_PASSWORD=ci-password-123456\n' "$(openssl rand -hex 32)" > .env
+          cat > compose.ci.yml <<'YAML'
+          services:
+            subflow:
+              image: subflow:ci
+          YAML
+          docker compose -f docker-compose.yml -f compose.ci.yml up -d --no-build
+          for i in $(seq 1 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose -f docker-compose.yml -f compose.ci.yml ps -q subflow)")" = healthy ] && break
+            sleep 2
+          done
+          docker compose -f docker-compose.yml -f compose.ci.yml ps
+          curl -fsS http://127.0.0.1:8080/api/health
+          cookie=$(curl -fsS -c - -H 'content-type: application/json' -d '{"name":"admin","password":"ci-password-123456"}' http://127.0.0.1:8080/api/auth/login | awk '/\tsf\t/{print $7}')
+          csrf=$(curl -fsS -b "sf=$cookie" http://127.0.0.1:8080/api/session | node -pe 'JSON.parse(require("fs").readFileSync(0)).csrf')
+          curl -fsS -b "sf=$cookie" -H "x-csrf-token: $csrf" -H 'content-type: application/json' -d '{"name":"CI"}' http://127.0.0.1:8080/api/glossaries
+          docker compose -f docker-compose.yml -f compose.ci.yml restart subflow
+          sleep 5
+          curl -fsS -b "sf=$cookie" http://127.0.0.1:8080/api/glossaries | grep -q '"CI"'
+          docker compose -f docker-compose.yml -f compose.ci.yml exec -T subflow id -u | grep -qv '^0$'
+          docker compose -f docker-compose.yml -f compose.ci.yml down
+          rm -f .env compose.ci.yml
 
       - uses: docker/login-action@v3
         with:
@@ -54,6 +89,8 @@ jobs:
         with:
           context: .
           file: Dockerfile
+          target: runtime
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -77,12 +114,17 @@ jobs:
           printf '\nObraz: `ghcr.io/%s:%s`\n' "$GITHUB_REPOSITORY" "$ver" >> notes.md
           cat notes.md
 
+      - name: Archiwum ZIP z kodem
+        run: git archive --format=zip --prefix="subflow-${GITHUB_REF_NAME#v}/" -o "subflow-${GITHUB_REF_NAME#v}.zip" HEAD
+
       - name: Utwórz wydanie
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" --title "SubFlow $GITHUB_REF_NAME" --notes-file notes.md
+            gh release edit "$GITHUB_REF_NAME" --title "SubFlow $GITHUB_REF_NAME" --notes-file notes.md $pre
+            gh release upload "$GITHUB_REF_NAME" subflow-*.zip --clobber
           else
-            gh release create "$GITHUB_REF_NAME" --title "SubFlow $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+            gh release create "$GITHUB_REF_NAME" --title "SubFlow $GITHUB_REF_NAME" --notes-file notes.md --verify-tag $pre subflow-*.zip
           fi

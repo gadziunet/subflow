@@ -1,12 +1,24 @@
-FROM node:24-alpine
-RUN apk add --no-cache ffmpeg
+# Stage 1: common base with FFmpeg/FFprobe (embedded subtitle detection and extraction).
+FROM node:24-alpine AS base
+RUN apk add --no-cache ffmpeg tini
 WORKDIR /app
-COPY --chown=root:root package.json CHANGELOG.md ./
+
+# Stage 2: tests run inside the same base image. Build with: docker build --target test .
+FROM base AS test
+COPY package.json package-lock.json CHANGELOG.md ./
+COPY src ./src
+COPY test ./test
+RUN npm test
+
+# Stage 3: runtime. No npm dependencies, no build step; the code is copied read-only, owned by root.
+FROM base AS runtime
+ENV NODE_ENV=production DATA_DIR=/data PORT=8080
+COPY --chown=root:root package.json CHANGELOG.md LICENSE ./
 COPY --chown=root:root src ./src
 RUN mkdir /data && chown node:node /data
 USER node
-ENV NODE_ENV=production DATA_DIR=/data PORT=8080
 EXPOSE 8080
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["node", "src/server/index.mjs"]

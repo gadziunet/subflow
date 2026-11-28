@@ -20,7 +20,8 @@ function table(rows, types) {
       h('td', {}, r.tokensReported ? fmt(r.input) : t('usage.notReported'), r.cached ? h('small', {class: 'block muted'}, t('usage.cached', {n: fmt(r.cached)})) : null),
       h('td', {}, r.tokensReported ? fmt(r.output) : '—'),
       h('td', {}, r.tokensReported ? fmt(r.reasoning) : '—'),
-      h('td', {}, money(r.cost, r.currency), r.unpriced ? h('small', {class: 'block muted'}, t('usage.unpriced', {n: r.unpriced})) : null))))));
+      h('td', {}, money(r.cost, r.currency), r.unpriced ? h('small', {class: 'block muted'}, t('usage.unpriced', {n: r.unpriced})) : null,
+        r.estimated ? h('small', {class: 'block warn'}, t('usage.estimated', {n: r.estimated})) : null))))));
 }
 
 async function pricesSection(panel, types) {

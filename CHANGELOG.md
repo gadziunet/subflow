@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.0.0-beta.1]
+- Nowe widoki: Przegląd (zadania, zużycie, budżet, stan folderów, diagnostyka) i Kolejka (zadania w toku); Historia pokazuje zakończone
+- Postęp na żywo przez Server-Sent Events, przy braku połączenia odświeżanie co 2 s
+- Nazwy wyników: szablony {name}, {lang}, {source}, {engine}, podgląd liczony przez serwer, własna nazwa dla każdego pliku, blokada duplikatów bez względu na wielkość liter i nazw zastrzeżonych
+- Konwersja SRT, ASS i VTT na życzenie (z ostrzeżeniem o utracie stylów ASS) oraz napisy dwujęzyczne; także przy zapisie obok filmu i w profilach
+- Limity kosztów w walucie: na zadanie, dzień i miesiąc; rezerwacja maksymalnego kosztu przed każdym zapytaniem, wstrzymanie zadania z podanym powodem, tryb ścisły dla modeli bez ceny; koszt szacowany, gdy dostawca nie podaje zużycia
+- Ochrona SSRF: połączenia do dostawców i Emby tylko przez https, adresy prywatne blokowane także po DNS, bez przekierowań; lokalne usługi przez ALLOW_PRIVATE_HOSTS
+- Kopia zapasowa w panelu: kopia bazy do pobrania, eksport i import konfiguracji (klucze opcjonalnie, szyfrowane hasłem), import walidowany i w jednej transakcji
+- Słowniki: import i eksport CSV (przecinek lub średnik, UTF-8 lub Windows-1250, nagłówki polskie lub angielskie)
+- Docker: obraz wieloetapowy z etapem testów, tini, PUID/PGID, obrazy AMD64 i ARM64, test Docker Compose w CI, archiwum ZIP w wydaniu
+- Dokumentacja: instalacja (Linux, Portainer, Synology, Unraid, reverse proxy), SECURITY.md, OpenAPI, licencja MIT
+- Migracja bazy 5 -> 6 z automatyczną kopią
+
 ## [2.0.0-alpha.4]
 - Edytor: dialogi w tabeli z czasami tylko do odczytu, wyszukiwanie i zamiana, zapis wersji (ostatnie 20) i przywracanie, walidacja przed zapisem (czasy, liczba dialogów, puste dialogi, ostrzeżenia o znacznikach)
 - Słowniki dla seriali i projektów: postacie z płcią, preferowane formy, terminy; model AI dostaje tylko pasujące hasła

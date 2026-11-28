@@ -2,20 +2,26 @@
 
 Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę: Scaleway AI, OpenAI, dowolne API zgodne z OpenAI (np. Ollama), Gemini, DeepL, Google Cloud Translation albo własny LibreTranslate. Aplikacja do samodzielnego hostowania, dla jednego właściciela, z własnymi kluczami API.
 
-> **Status: 2.0.0-alpha.4.** Wersja rozwojowa (gałąź `v2`). Stabilna wersja to 1.0.7 na gałęzi `main`. Plan i stan prac: `CLAUDE.md`, `docs/v2/`.
+> **Status: 2.0.0-beta.1.** Wersja testowa (gałąź `v2`). Stabilna wersja to 1.0.7 na gałęzi `main`. Raport bety i znane ograniczenia: `docs/v2/etap-5-raport.md`. Licencja MIT.
 
 ## Co działa
 
+- Przegląd: zadania, zużycie, budżet, stan folderów i diagnostyka w jednym miejscu.
 - Tłumaczenie do 50 plików naraz (do 500 KB każdy), przeciąganie plików, wybór kodowania dla plików spoza UTF-8 (np. Windows-1250).
+- Nazwy wyników: sufiks (`.PL`, `_Polish`, zamiana `.en` na `.pl`) albo szablon `{name}.{lang}` ze zmiennymi `{name}`, `{lang}`, `{source}`, `{engine}`; podgląd na żywo i własna nazwa dla każdego pliku.
+- Konwersja SRT ↔ ASS ↔ VTT (tylko gdy ją wybierzesz, z ostrzeżeniem o utracie stylów ASS) i napisy dwujęzyczne (tłumaczenie nad oryginałem).
 - Wynik w UTF-8 z BOM — poprawne polskie znaki w odtwarzaczach i telewizorach. Pobieranie pojedynczo lub jako ZIP.
-- Trwała kolejka zadań, historia, ponawianie błędów, edytor wyniku.
+- Trwała kolejka zadań z postępem na żywo (SSE, a bez niego odświeżanie co 2 s), historia, ponawianie błędów, edytor wyniku.
+- Limity kosztów w walucie: na zadanie, dzień i miesiąc. Przed każdym zapytaniem rezerwowany jest jego maksymalny koszt; gdy się nie mieści, zadanie zostaje wstrzymane z podanym powodem. Tryb ścisły wstrzymuje też modele bez ceny.
 - Dostawcy i klucze API w panelu ustawień: klucz szyfrowany na serwerze, nigdy nie wraca do przeglądarki. Test połączenia sprawdza klucz i pobiera listę modeli bez płatnego tłumaczenia.
 - Dialogi z tagami i w kilku liniach tłumaczone jako całość; formatowanie, czasy i rysunki ASS wracają bez zmian. Kontekst poprzednich dialogów.
 - Zapis postępu po każdej partii, pauza i wznawianie, ponawianie tylko błędnych dialogów, kilka plików równolegle.
 - Parametry modelu i własny prompt w panelu, zakładka Silnik, płatny test próbki.
 - Wykorzystanie API: tokeny i szacowany koszt według Twojego cennika.
 - Foldery z filmami: skan napisów osadzonych i obok pliku, statusy PL dla odcinków i folderów, dry run z wyceną, zapis napisów obok filmu bez nadpisywania czegokolwiek.
-- Edytor dialogów z wyszukiwaniem i zamianą, wersjami i walidacją; słowniki postaci i terminów; profile tłumaczeń; opcjonalna pamięć tłumaczeń.
+- Edytor dialogów z wyszukiwaniem i zamianą, wersjami i walidacją; słowniki postaci i terminów z importem i eksportem CSV; profile tłumaczeń (z nazewnictwem i formatem); opcjonalna pamięć tłumaczeń.
+- Kopia zapasowa w panelu: kopia bazy do pobrania oraz eksport i import konfiguracji (klucze API opcjonalnie, zaszyfrowane Twoim hasłem).
+- Ochrona połączeń wychodzących: adresy prywatne i zwykłe http są blokowane (także po DNS), przekierowania nie są wykonywane; lokalne serwisy dopuszczasz jawnie przez `ALLOW_PRIVATE_HOSTS`.
 - Opcjonalne odświeżanie Emby po zapisie napisów (Ustawienia → Emby).
 - Interfejs po polsku i angielsku, motyw jasny, ciemny lub systemowy.
 - Jeden właściciel, bez rejestracji. Logowanie z ochroną CSRF i limitem prób.
@@ -38,6 +44,8 @@ Aplikacja działa pod `http://127.0.0.1:8080`. Zaloguj się jako `admin` (lub `A
 - Klucze API możesz podać w `.env` (np. `SCALEWAY_API_KEY`). Są wczytywane tylko przy pierwszym starcie, potem panel jest jedynym miejscem ich zmiany.
 - Nie zmieniaj `APP_SECRET` po instalacji — zapisane klucze API przestaną się odszyfrowywać.
 - Dostęp z sieci lokalnej: `BIND_ADDRESS=0.0.0.0` i ogranicz dostęp firewallem.
+- Lokalna Ollama, LibreTranslate albo Emby w sieci domowej: dopisz host do `ALLOW_PRIVATE_HOSTS` (np. `ALLOW_PRIVATE_HOSTS=192.168.1.20`). Bez tego takie adresy są blokowane.
+- Instrukcje dla Portainera, Synology, Unraid i przykłady reverse proxy: [`docs/instalacja.md`](docs/instalacja.md).
 
 ### Za reverse proxy z HTTPS
 
@@ -54,14 +62,14 @@ TRUSTED_PROXY=172.18.0.1
 
 1. Podepnij folder w `docker-compose.yml`, np. `- /srv/media/seriale:/media/seriale`.
 2. W `.env` ustaw `MEDIA_ROOTS=Seriale=/media/seriale` (kilka folderów rozdziel przecinkami: `Seriale=/media/seriale,Filmy=/media/filmy`).
-3. Kontener działa jako użytkownik `node` (UID 1000). Żeby zapisywać napisy obok filmów, ten użytkownik musi mieć prawo zapisu w folderze, np. `chown -R 1000:1000 /srv/media/seriale` albo odpowiednia grupa. Bez prawa zapisu skanowanie działa, a wynik pobierzesz z historii.
+3. Proces w kontenerze działa jako `PUID:PGID` z `.env` (domyślnie `1000:1000`). Żeby zapisywać napisy obok filmów, ten użytkownik lub jego grupa musi mieć prawo zapisu w folderze (np. `chown -R 1000:1000 /srv/media/seriale` albo wspólna grupa). Nie używaj `chmod 777`. Bez prawa zapisu skanowanie działa, a wynik pobierzesz z historii.
 4. `docker compose up -d`, potem zakładka **Foldery**.
 
 Jak to działa:
 - **Skanowanie** tylko czyta pliki (ffprobe dla napisów osadzonych, pliki `.srt/.ass/.ssa/.vtt` obok filmu). Nic nie wysyła i nic nie kosztuje. Nie ma automatycznego skanowania ani obserwowania folderów.
 - **Statusy**: Ma PL, Tylko PL forced, Brak PL (jest źródło EN), Brak źródła EN, Niepewne (np. brak kodu języka albo plik `.pl.srt` z angielskim tekstem), Błąd odczytu, W tłumaczeniu. Domyślnie zaznaczone do tłumaczenia są tylko odcinki „Brak PL”.
 - **Podsumowanie (dry run)** wyciąga napisy źródłowe, liczy znaki, szacuje tokeny i koszt oraz pokazuje, co zostanie pominięte. Tłumaczenie startuje dopiero po potwierdzeniu.
-- **Zapis**: `Film.pl.srt` obok filmu, przez plik tymczasowy, bez nadpisywania. Jeśli plik o tej nazwie pojawi się w międzyczasie, nie zostanie ruszony, a wynik pobierzesz z historii. Pliki wideo i napisy źródłowe nigdy nie są zmieniane.
+- **Zapis**: `Film.pl.srt` (lub nazwa z szablonu, w wybranym formacie) obok filmu, przez plik tymczasowy, bez nadpisywania. Jeśli plik o tej nazwie pojawi się w międzyczasie, nie zostanie ruszony, a wynik pobierzesz z historii. Pliki wideo i napisy źródłowe nigdy nie są zmieniane.
 - Napisy obrazkowe (PGS, VobSub) są pokazywane, ale nie da się ich tłumaczyć bez OCR.
 
 ### Emby (opcjonalnie)
@@ -70,7 +78,11 @@ Ustawienia → Emby: adres serwera, klucz API (Emby → Panel → Klucze API), t
 
 ### Dane i kopia zapasowa
 
-Baza SQLite jest w wolumenie `subflow-data` (w kontenerze `/data`). Kopię najprościej zrobić przy zatrzymanej aplikacji:
+Baza SQLite jest w wolumenie `subflow-data` (w kontenerze `/data/subflow.sqlite`).
+
+- **Ustawienia → Kopia zapasowa → Utwórz kopię teraz**: spójna kopia bazy w trakcie działania (SQLite `VACUUM INTO`, sprawdzana `integrity_check`), do pobrania z panelu. Kopie leżą w `/data/backup/`. Przed każdą migracją schematu aplikacja robi kopię sama.
+- **Eksport konfiguracji** (plik JSON): ustawienia, dostawcy, profile, słowniki, cenniki, Emby — bez historii zadań. Klucze API tylko po zaznaczeniu opcji, zaszyfrowane Twoim hasłem (min. 12 znaków, scrypt + AES-256-GCM). Taki plik zaimportujesz na innej instancji, nawet z innym `APP_SECRET`. Import najpierw sprawdza cały plik; przy błędzie nic się nie zmienia.
+- Kopia całego wolumenu przy zatrzymanej aplikacji:
 
 ```sh
 docker compose stop
@@ -78,7 +90,26 @@ docker run --rm -v subflow_subflow-data:/data -v "$PWD":/backup alpine tar czf /
 docker compose start
 ```
 
-Przed każdą zmianą schematu bazy aplikacja sama robi kopię w `/data/backup/`.
+Przywrócenie bazy z kopii z panelu:
+
+```sh
+docker compose stop
+docker compose cp ./subflow-manual-RRRRMMDD-GGMMSS.sqlite subflow:/data/subflow.sqlite
+docker compose run --rm --entrypoint sh subflow -c 'rm -f /data/subflow.sqlite-wal /data/subflow.sqlite-shm'
+docker compose start
+```
+
+Klucze API w kopii bazy odczyta tylko instancja z tym samym `APP_SECRET`. Usunięcie historii nie gwarantuje fizycznego wymazania danych z kopii i z pliku WAL SQLite.
+
+## Aktualizacja
+
+```sh
+git pull
+docker compose up -d --build
+docker compose logs -f     # migracje schematu i kopia przed nimi są widoczne w logu
+```
+
+Z obrazem z rejestru: `docker compose pull && docker compose up -d`.
 
 ## Aktualizacja z 1.x
 
@@ -103,28 +134,31 @@ docker compose stop
 
 ## Ograniczenia tej wersji
 
-- Brak limitów budżetu w walucie (jest dzienny limit znaków i szacunek kosztu przed tłumaczeniem z folderów).
+- Limit budżetu działa w SubFlow, nie u dostawcy: faktura może się różnić (opóźnione rozliczenia, zużycie spoza aplikacji). Dostawcy bez danych o zużyciu (DeepL, Google, LibreTranslate) są liczeni po znakach albo szacunkowo.
 - Słowniki działają tylko z modelami AI; DeepL, Google i LibreTranslate je pomijają.
 - Restart w trakcie zapytania może powtórzyć jedną partię (i jej koszt) — zapisane partie nie są powtarzane.
-- Postęp odświeżany co 2 s (bez SSE).
 - Integracja z Emby sprawdzona tylko na symulowanym serwerze.
 - Język osadzonych napisów jest brany z metadanych pliku (bez analizy treści); napisy bez kodu języka mają status „Niepewne”.
-- Obraz Docker z gałęzi `v2` nie był testowany na prawdziwym hoście (CI buduje obraz, testy działają na Node 24).
+- Obraz Docker nie był jeszcze testowany na prawdziwym serwerze, NAS ani z montowaniem SMB/NFS. CI buduje obrazy AMD64 i ARM64 i uruchamia test Docker Compose na AMD64. Obraz ARM64 nie był uruchamiany.
+- Prawdziwe API dostawców i prawdziwe Emby nie były testowane w ramach bety (tylko serwery symulowane).
+- Przy wielu replikach kolejka nie działa poprawnie — uruchamiaj jeden kontener.
 
 ## Rozwój
 
-Wymagany Node.js 24. Bez zależności npm.
+Wymagany Node.js 24. Bez zależności npm (plik `package-lock.json` jest pusty i blokuje to założenie).
 
 ```sh
 npm test
-APP_SECRET=$(openssl rand -hex 32) ADMIN_PASSWORD=haslo-testowe-123 DATA_DIR=./data npm start
+ALLOW_PRIVATE_HOSTS=127.0.0.1 APP_SECRET=$(openssl rand -hex 32) ADMIN_PASSWORD=haslo-testowe-123 DATA_DIR=./data npm start
 ```
 
 Struktura: `src/server/` (API, baza, kolejka, dostawcy, parser), `src/web/` (interfejs bez kroku budowania), `test/`.
 
 ## Obraz Docker i wydania
 
-GitHub Actions (`.github/workflows/docker.yml`) uruchamia testy i buduje obraz `ghcr.io/gadziunet/subflow`: push do `main` daje tag `edge`, push do `v2` tag `v2`, tag `x.y.z` (lub `vx.y.z`) tag `x.y.z` i wydanie na GitHubie z opisem z `CHANGELOG.md`. Przed wydaniem podbij wersję w `package.json` — Actions sprawdzi zgodność z tagiem.
+GitHub Actions (`.github/workflows/docker.yml`) uruchamia testy, test Docker Compose (start, healthcheck, trwałość wolumenu, proces bez roota) i buduje obraz `ghcr.io/gadziunet/subflow` dla `linux/amd64` i `linux/arm64`: push do `main` daje tag `edge`, push do `v2` tag `v2`, tag `x.y.z` (lub `vx.y.z`) tag `x.y.z` i wydanie na GitHubie z opisem z `CHANGELOG.md` oraz archiwum ZIP z kodem. Wersje z myślnikiem (np. `2.0.0-beta.1`) są oznaczane jako przedpremierowe. Przed wydaniem podbij wersję w `package.json` — Actions sprawdzi zgodność z tagiem. Dopóki repozytorium jest prywatne, obraz w rejestrze też jest prywatny.
+
+Dokumentacja API: [`docs/api/openapi.yaml`](docs/api/openapi.yaml). Zgłaszanie problemów bezpieczeństwa: [`SECURITY.md`](SECURITY.md).
 
 ## Dostawcy — dokumentacja
 

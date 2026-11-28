@@ -1,0 +1,1242 @@
+openapi: 3.1.0
+info:
+  title: SubFlow API
+  version: 2.0.0-beta.1
+  license: {name: MIT, identifier: MIT}
+  description: |
+    REST API aplikacji SubFlow (jeden właściciel). Wszystkie ścieżki poza oznaczonymi jako publiczne wymagają ciasteczka sesji `sf`.
+    Każde żądanie zmieniające stan (POST, PUT, PATCH, DELETE) wymaga nagłówka `X-CSRF-Token` z wartością z `/api/session` lub odpowiedzi logowania.
+    Ciała żądań w JSON (`Content-Type: application/json`). Identyfikatory to ciągi szesnastkowe. Błędy: `{"error": "opis"}` z kodem 400, 401, 403, 404, 405, 409, 413, 415, 422, 429 lub 500.
+    Listy nie są stronicowane: zadania do 100, słowniki i hasła do 500.
+servers:
+  - url: http://127.0.0.1:8080
+security:
+  - session: []
+    csrf: []
+paths:
+  /api/health:
+    get:
+      tags: [System]
+      summary: "Stan aplikacji (bez logowania)"
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default: {$ref: '#/components/responses/Error'}
+  /api/session:
+    get:
+      tags: [Auth]
+      summary: "Sesja: wersja, użytkownik, token CSRF, ustawienia ogólne (bez logowania)"
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        default: {$ref: '#/components/responses/Error'}
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: "Logowanie właściciela; ustawia ciasteczko sesji"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                password: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        default: {$ref: '#/components/responses/Error'}
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: "Wylogowanie"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default: {$ref: '#/components/responses/Error'}
+  /api/auth/password:
+    post:
+      tags: [Auth]
+      summary: "Zmiana hasła"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                current: {type: string}
+                next: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default: {$ref: '#/components/responses/Error'}
+  /api/settings:
+    get:
+      tags: [Ustawienia]
+      summary: "Wszystkie sekcje: general, limits, engine, memory, budget"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [Ustawienia]
+      summary: "Zmiana wybranych sekcji (walidowana w całości)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Settings'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        default: {$ref: '#/components/responses/Error'}
+  /api/providers:
+    get:
+      tags: [Dostawcy]
+      summary: "Typy adapterów, parametry, domyślny prompt i połączenia (klucze tylko jako końcówka)"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Dostawcy]
+      summary: "Nowe połączenie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                type: {type: string}
+                baseUrl: {type: string}
+                key: {type: string}
+                model: {type: string}
+                options: {type: object}
+                active: {type: boolean}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/providers/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    patch:
+      tags: [Dostawcy]
+      summary: "Zmiana połączenia (pusty klucz = bez zmian)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Object'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [Dostawcy]
+      summary: "Usunięcie połączenia (409 gdy używane w kolejce)"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default: {$ref: '#/components/responses/Error'}
+  /api/providers/{id}/test:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    post:
+      tags: [Dostawcy]
+      summary: "Test połączenia i lista modeli, bez płatnego tłumaczenia"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/providers/{id}/sample:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    post:
+      tags: [Dostawcy]
+      summary: "Płatny test tłumaczenia krótkiej próbki (1-500 znaków)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text: {type: string}
+                source: {type: string}
+                target: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/jobs:
+    get:
+      tags: [Zadania]
+      summary: "Ostatnie 100 zadań z plikami, postępem i kosztem"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobList'
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Zadania]
+      summary: "Nowe zadanie z przesłanych plików"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobCreate'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/jobs/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    get:
+      tags: [Zadania]
+      summary: "Jedno zadanie"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [Zadania]
+      summary: "Usunięcie zadania z wynikami"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default: {$ref: '#/components/responses/Error'}
+  /api/jobs/{id}/cancel:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    post:
+      tags: [Zadania]
+      summary: "Anulowanie (kooperatywne, między zapytaniami)"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default: {$ref: '#/components/responses/Error'}
+  /api/jobs/{id}/pause:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    post:
+      tags: [Zadania]
+      summary: "Wstrzymanie"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default: {$ref: '#/components/responses/Error'}
+  /api/jobs/{id}/resume:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    post:
+      tags: [Zadania]
+      summary: "Wznowienie (czyści powód pauzy budżetowej)"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default: {$ref: '#/components/responses/Error'}
+  /api/jobs/{id}/retry:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    post:
+      tags: [Zadania]
+      summary: "Ponowienie błędnych i anulowanych plików"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default: {$ref: '#/components/responses/Error'}
+  /api/jobs/{id}/files/{fileId}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+      - {name: fileId, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    get:
+      tags: [Zadania]
+      summary: "Wynik pliku: text = eksport (format, tryb dwujęzyczny), raw = zapisany wynik w formacie źródła"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileResult'
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      tags: [Edytor]
+      summary: "Zapis całego tekstu (czasy i struktura muszą zostać)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/jobs/{id}/files/{fileId}/units:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+      - {name: fileId, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    get:
+      tags: [Edytor]
+      summary: "Dialogi do edycji w dwóch kolumnach"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      tags: [Edytor]
+      summary: "Zapis zmienionych dialogów"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                changes: {type: object}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/jobs/{id}/files/{fileId}/versions:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+      - {name: fileId, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    get:
+      tags: [Edytor]
+      summary: "Wersje pliku"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/jobs/{id}/files/{fileId}/versions/{versionId}/restore:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+      - {name: fileId, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+      - {name: versionId, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    post:
+      tags: [Edytor]
+      summary: "Przywrócenie wersji"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/events:
+    get:
+      tags: [Na żywo]
+      summary: "Strumień Server-Sent Events: zdarzenia `jobs` i `scan` z identyfikatorem; stan czytaj z REST"
+      responses:
+        '200':
+          description: OK
+          content:
+            text/event-stream:
+              schema: {type: string}
+        default: {$ref: '#/components/responses/Error'}
+  /api/naming/preview:
+    post:
+      tags: [Nazwy]
+      summary: "Podgląd nazw wyników według tych samych reguł co przy tworzeniu zadania"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                files: {type: array}
+                suffix: {type: string}
+                naming: {$ref: '#/components/schemas/Naming'}
+                source: {type: string}
+                target: {type: string}
+                engine: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/overview:
+    get:
+      tags: [Przegląd]
+      summary: "Statystyki, budżet, foldery, ostatnie zadania, diagnostyka"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/budget:
+    get:
+      tags: [Koszty]
+      summary: "Stan budżetu: wydano, zarezerwowano, limity"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/usage:
+    get:
+      tags: [Koszty]
+      summary: "Zużycie dziś i w tym miesiącu według dostawcy i modelu"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/prices:
+    get:
+      tags: [Koszty]
+      summary: "Cenniki modeli"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Koszty]
+      summary: "Dodanie lub zmiana ceny"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                provider: {type: string}
+                model: {type: string}
+                input: {type: number}
+                output: {type: number}
+                currency: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/prices/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    delete:
+      tags: [Koszty]
+      summary: "Usunięcie ceny"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/media/roots:
+    get:
+      tags: [Foldery]
+      summary: "Udostępnione foldery (MEDIA_ROOTS) z podsumowaniem"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/media/browse:
+    get:
+      tags: [Foldery]
+      summary: "Zawartość folderu: ?root=&path= (ścieżka względna)"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/media/items:
+    get:
+      tags: [Foldery]
+      summary: "Filmy z wynikami skanu: ?root=&path=&recursive=1&filter="
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/media/scans:
+    post:
+      tags: [Foldery]
+      summary: "Ręczne skanowanie zaznaczonych folderów"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                root: {type: string}
+                paths: {type: array}
+                recursive: {type: boolean}
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/media/scans/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    get:
+      tags: [Foldery]
+      summary: "Postęp skanowania"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/media/plans:
+    post:
+      tags: [Foldery]
+      summary: "Dry run: źródła, nazwy, znaki, szacunek tokenów i kosztu, pominięcia"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                items: {type: array}
+                connectionId: {type: string}
+                profileId: {type: string}
+                glossaryId: {type: string}
+                target: {type: string}
+                suffix: {type: string}
+                naming: {$ref: '#/components/schemas/Naming'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/media/plans/{id}/confirm:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    post:
+      tags: [Foldery]
+      summary: "Potwierdzenie planu i utworzenie zadania (ważny 1 h)"
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/glossaries:
+    get:
+      tags: [Słowniki]
+      summary: "Lista słowników"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Słowniki]
+      summary: "Nowy słownik"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                notes: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/glossaries/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    get:
+      tags: [Słowniki]
+      summary: "Słownik z hasłami"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [Słowniki]
+      summary: "Zmiana nazwy i uwag"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                notes: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [Słowniki]
+      summary: "Usunięcie słownika"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default: {$ref: '#/components/responses/Error'}
+  /api/glossaries/{id}/entries:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    post:
+      tags: [Słowniki]
+      summary: "Nowe hasło"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kind: {type: string}
+                term: {type: string}
+                translation: {type: string}
+                gender: {type: string}
+                notes: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/glossaries/{id}/entries/{entryId}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+      - {name: entryId, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    patch:
+      tags: [Słowniki]
+      summary: "Zmiana hasła"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Object'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [Słowniki]
+      summary: "Usunięcie hasła"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/glossaries/{id}/csv:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    get:
+      tags: [Słowniki]
+      summary: "Eksport CSV (kind,term,translation,gender,notes)"
+      responses:
+        '200':
+          description: OK
+          content:
+            text/csv:
+              schema: {type: string}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Słowniki]
+      summary: "Import CSV; cały plik walidowany, zapis w transakcji"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text: {type: string}
+                replace: {type: boolean}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/profiles:
+    get:
+      tags: [Profile]
+      summary: "Profile tłumaczeń i presety"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Profile]
+      summary: "Nowy profil"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                connectionId: {type: string}
+                model: {type: string}
+                source: {type: string}
+                target: {type: string}
+                suffix: {type: string}
+                naming: {$ref: '#/components/schemas/Naming'}
+                options: {type: object}
+                engine: {type: object}
+                glossaryId: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/profiles/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    patch:
+      tags: [Profile]
+      summary: "Zmiana profilu"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Object'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [Profile]
+      summary: "Usunięcie profilu"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default: {$ref: '#/components/responses/Error'}
+  /api/memory:
+    get:
+      tags: [Pamięć]
+      summary: "Statystyki pamięci tłumaczeń"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [Pamięć]
+      summary: "Wyczyszczenie pamięci tłumaczeń"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/emby:
+    get:
+      tags: [Emby]
+      summary: "Konfiguracja Emby (bez klucza)"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [Emby]
+      summary: "Zmiana konfiguracji"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled: {type: boolean}
+                url: {type: string}
+                key: {type: string}
+                mode: {type: string}
+                refreshAfterSave: {type: boolean}
+                pathMap: {type: object}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/emby/test:
+    post:
+      tags: [Emby]
+      summary: "Test połączenia"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/emby/refresh:
+    post:
+      tags: [Emby]
+      summary: "Ręczne odświeżenie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                root: {type: string}
+                paths: {type: array}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/backup:
+    get:
+      tags: [Kopia]
+      summary: "Lista kopii bazy w /data/backup"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Kopia]
+      summary: "Nowa kopia bazy (VACUUM INTO + integrity_check)"
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/backup/file:
+    get:
+      tags: [Kopia]
+      summary: "Pobranie kopii: ?name= (tylko nazwy z listy)"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/vnd.sqlite3:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/Error'}
+  /api/backup/config/export:
+    post:
+      tags: [Kopia]
+      summary: "Eksport konfiguracji JSON; klucze tylko z hasłem (min. 12 znaków)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                includeSecrets: {type: boolean}
+                passphrase: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/backup/config/import:
+    post:
+      tags: [Kopia]
+      summary: "Import konfiguracji: walidacja całości, potem jedna transakcja"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                config: {type: object}
+                passphrase: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/changelog:
+    get:
+      tags: [System]
+      summary: "Treść CHANGELOG.md"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/archive:
+    get:
+      tags: [Dane 1.x]
+      summary: "Zarchiwizowane konta z wersji 1.x"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/archive/{id}/import:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    post:
+      tags: [Dane 1.x]
+      summary: "Przeniesienie zadań konta do właściciela"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+  /api/archive/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
+    delete:
+      tags: [Dane 1.x]
+      summary: "Usunięcie konta i jego zadań"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: sf}
+    csrf: {type: apiKey, in: header, name: X-CSRF-Token}
+  responses:
+    Error:
+      description: Błąd
+      content:
+        application/json:
+          schema: {type: object, properties: {error: {type: string}}, required: [error]}
+  schemas:
+    Object: {type: object, additionalProperties: true}
+    Ok: {type: object, properties: {ok: {type: boolean}}}
+    Session:
+      type: object
+      properties:
+        version: {type: string}
+        user: {type: [object, 'null'], properties: {name: {type: string}}}
+        csrf: {type: [string, 'null']}
+        maxFiles: {type: [integer, 'null']}
+        settings: {type: [object, 'null']}
+    Settings:
+      type: object
+      properties:
+        general:
+          type: object
+          properties:
+            language: {enum: [pl, en]}
+            theme: {enum: [system, light, dark]}
+            source: {type: string}
+            target: {type: string}
+            suffix: {type: string}
+            encoding: {type: string}
+            template: {type: string}
+            format: {enum: [keep, srt, ass, vtt]}
+            bilingual: {type: boolean}
+        limits: {type: object, properties: {dailyChars: {type: integer}, retentionHours: {type: integer}}}
+        engine: {type: object, properties: {batchSize: {type: integer}, batchChars: {type: integer}, context: {type: integer}, concurrency: {type: integer}, retries: {type: integer}}}
+        memory: {type: object, properties: {enabled: {type: boolean}}}
+        budget:
+          type: object
+          properties:
+            currency: {type: string, pattern: '^[A-Z]{3}$'}
+            job: {type: number, minimum: 0, description: 0 = bez limitu}
+            day: {type: number, minimum: 0}
+            month: {type: number, minimum: 0}
+            strict: {type: boolean, description: Wstrzymuj, gdy model nie ma ceny w tej walucie}
+    Naming:
+      type: object
+      properties:
+        template: {type: string, maxLength: 120, description: 'Puste = sufiks. Zmienne {name}, {lang}, {source}, {engine}; musi zawierać {name}'}
+        format: {enum: [keep, srt, ass, vtt]}
+        bilingual: {type: boolean}
+    JobCreate:
+      type: object
+      required: [source, target, suffix, files]
+      properties:
+        connectionId: {type: string}
+        profileId: {type: string}
+        glossaryId: {type: string}
+        source: {type: string, example: en}
+        target: {type: string, example: pl}
+        suffix: {type: string, example: .pl}
+        naming: {$ref: '#/components/schemas/Naming'}
+        files:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [name, text]
+            properties:
+              name: {type: string, example: Episode_01.en.srt}
+              text: {type: string, description: Treść pliku (max 500 KB)}
+              output: {type: string, description: Własna nazwa wyniku (opcjonalnie)}
+    Job:
+      type: object
+      properties:
+        id: {type: string}
+        created: {type: integer}
+        settings: {type: object, description: Snapshot profilu, modelu, nazewnictwa i słownika z chwili utworzenia}
+        cancelled: {type: boolean}
+        paused: {type: boolean}
+        pauseReason: {type: [string, 'null'], enum: [job, day, month, unknown_price, currency, null]}
+        files:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string}
+              name: {type: string}
+              output: {type: string}
+              state: {enum: [queued, running, completed, failed, cancelled]}
+              progress: {type: number}
+              unitsDone: {type: [integer, 'null']}
+              unitsTotal: {type: [integer, 'null']}
+              error: {type: [string, 'null']}
+              targetRel: {type: [string, 'null']}
+              writeState: {type: [string, 'null'], enum: [written, conflict, error, null]}
+        cost: {type: object, properties: {cost: {type: [number, 'null']}, currency: {type: [string, 'null']}, input: {type: [integer, 'null']}, output: {type: [integer, 'null']}, estimated: {type: [integer, 'null']}}}
+    JobList: {type: array, items: {$ref: '#/components/schemas/Job'}}
+    FileResult:
+      type: object
+      properties:
+        name: {type: string}
+        original: {type: string}
+        text: {type: string, description: Wynik do pobrania (po konwersji formatu i trybie dwujęzycznym)}
+        raw: {type: string, description: Wynik w formacie źródła (do edycji)}
+        state: {type: string}
+        naming: {$ref: '#/components/schemas/Naming'}

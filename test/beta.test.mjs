@@ -256,6 +256,23 @@ test('Beta: nazwy/format/dwujęzyczne w zadaniu, pauza budżetowa z powodem, SSE
     assert.equal((await call('POST', '/api/jobs', {connectionId: conn.id, source: 'en', target: 'pl', suffix: '.pl',
       files: [{name: 'a.en.srt', text: SRT}, {name: 'A.srt', text: SRT}]})).status, 400, 'case-insensitive duplicate output names are refused');
 
+    // Upload limits, unsafe names and request checks.
+    const job1 = f => call('POST', '/api/jobs', {connectionId: conn.id, source: 'en', target: 'pl', suffix: '.pl', files: f});
+    assert.equal((await job1([{name: 'big.srt', text: SRT + 'x'.repeat(500001)}])).status, 400, 'file over 500 KB');
+    assert.equal((await job1(Array.from({length: 51}, (_, i) => ({name: `f${i}.srt`, text: SRT})))).status, 400, 'more files than MAX_FILES');
+    assert.equal((await job1([{name: 'run.exe', text: SRT}])).status, 400, 'only subtitle extensions');
+    assert.equal((await job1([{name: '<img src=x onerror=alert(1)>.srt', text: SRT}])).status, 400, 'markup in a name never becomes an output name');
+    assert.equal((await job1([{name: '../../etc/x.srt', text: SRT}])).status, 400, 'path in a name');
+    assert.equal((await job1([{name: 'a.srt', text: SRT, output: '../a.vtt'}])).status, 400, 'path in a custom output name');
+    const raw = (path, init) => fetch(`http://127.0.0.1:${port}${path}`, init);
+    assert.equal((await raw('/api/jobs', {method: 'POST', headers: {cookie, 'x-csrf-token': csrf, 'content-type': 'text/plain'}, body: '{}'})).status, 415);
+    assert.equal((await raw('/api/jobs', {method: 'POST', headers: {cookie, 'content-type': 'application/json'}, body: '{}'})).status, 403, 'CSRF token required');
+    assert.equal((await raw('/api/backup')).status, 401, 'backups need a session');
+    assert.equal((await raw('/api/glossaries/abc/csv')).status, 401);
+    const page = await raw('/');
+    assert.match(page.headers.get('content-security-policy'), /script-src 'self'/);
+    assert.doesNotMatch(page.headers.get('content-security-policy'), /unsafe-inline/);
+
     const job = (await call('POST', '/api/jobs', {connectionId: conn.id, source: 'en', target: 'pl', suffix: '.pl',
       naming: {template: '{name}.{source}-{lang}', format: 'vtt', bilingual: true},
       files: [{name: 'Show.S01E01.en.srt', text: SRT}, {name: 'b.srt', text: SRT, output: 'custom name.vtt'}]})).body;
@@ -356,4 +373,32 @@ test('Beta: nazwy/format/dwujęzyczne w zadaniu, pauza budżetowa z powodem, SSE
     await rm(dir, {recursive: true, force: true});
     await rm(dir2, {recursive: true, force: true});
   }
+});
+
+test('Interfejs nie wstawia HTML z danych (ochrona XSS)', async () => {
+  const {readdirSync, readFileSync} = await import('node:fs');
+  const dir = new URL('../src/web/js/', import.meta.url);
+  const files = readdirSync(dir, {recursive: true}).filter(f => f.endsWith('.mjs'));
+  const bad = files.filter(f => /\.innerHTML|\.outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function\(/.test(readFileSync(new URL(f, dir), 'utf8')));
+  assert.deepEqual(bad, []);
+  const html = readFileSync(new URL('../src/web/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/, 'no inline scripts');
+});
+
+test('OpenAPI opisuje każdą trasę API', async () => {
+  const {readFileSync} = await import('node:fs');
+  const routes = readFileSync(new URL('../src/server/routes.mjs', import.meta.url), 'utf8');
+  const doc = readFileSync(new URL('../docs/api/openapi.yaml', import.meta.url), 'utf8');
+  const documented = new Set();
+  let path = null;
+  for (const line of doc.split('\n')) {
+    const p = line.match(/^ {2}(\/api\/\S+):$/);
+    if (p) path = p[1];
+    const m = line.match(/^ {4}(get|post|put|patch|delete):$/);
+    if (m && path) documented.add(`${m[1].toUpperCase()} ${path}`);
+  }
+  const missing = [...routes.matchAll(/r\.add\('([A-Z]+)', '(\/api\/[^']+)'/g)]
+    .map(m => `${m[1]} ${m[2].replace(/:(\w+)/g, '{$1}')}`)
+    .filter(r => !documented.has(r));
+  assert.deepEqual(missing, []);
 });

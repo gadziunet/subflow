@@ -2,15 +2,15 @@ import {api} from '../api.mjs';
 import {h, clear, fill, formatDate} from '../dom.mjs';
 import {t, errorText, language, languageName} from '../i18n.mjs';
 import {download, zip} from '../files.mjs';
+import {watch} from '../live.mjs';
 
 const ACTIVE = ['queued', 'running'];
 
-export function render(container) {
+export function renderJobs(container, mode) {
   const status = h('p', {class: 'status', role: 'status', 'aria-live': 'polite'});
   const list = h('div', {class: 'jobs'});
-  const editor = h('section', {class: 'panel editor', hidden: true, 'aria-labelledby': 'editor-title'});
-  let timer = null;
   let stopped = false;
+  let anyActive = false;
 
   const run = fn => async () => {
     status.textContent = '';
@@ -29,35 +29,6 @@ export function render(container) {
     return h('div', {class: 'state'}, h('span', {class: 'badge state-' + (paused ? 'paused' : file.state)}, label), units);
   }
 
-  function openEditor(job, file, data) {
-    const original = h('textarea', {readOnly: true, id: 'original', 'aria-label': t('editor.original')});
-    original.value = data.original;
-    const translated = h('textarea', {id: 'translated', 'aria-label': t('editor.translated')});
-    translated.value = data.text;
-    const note = h('p', {class: 'status', role: 'status'});
-    fill(editor,
-      h('h2', {id: 'editor-title'}, t('editor.title', {name: data.name})),
-      h('div', {class: 'grid'},
-        h('label', {class: 'field'}, h('span', {class: 'field-label'}, t('editor.original')), original),
-        h('label', {class: 'field'}, h('span', {class: 'field-label'}, t('editor.translated')), translated)),
-      h('div', {class: 'actions'},
-        h('button', {class: 'primary', id: 'save', onclick: async () => {
-          note.textContent = '';
-          try {
-            await api('PUT', `/api/jobs/${job.id}/files/${file.id}`, {text: translated.value});
-            note.textContent = t('editor.saved');
-          } catch (e) {
-            note.textContent = errorText(e.message);
-          }
-        }}, t('editor.save')),
-        h('button', {onclick: () => download(data.name, translated.value)}, t('common.download')),
-        h('button', {onclick: () => { editor.hidden = true; }}, t('common.close'))),
-      note);
-    editor.hidden = false;
-    editor.scrollIntoView({behavior: 'smooth'});
-    translated.focus();
-  }
-
   function jobCard(job) {
     const base = '/api/jobs/' + job.id;
     const s = job.settings;
@@ -72,13 +43,17 @@ export function render(container) {
           h('small', {class: 'muted'}, `${engine} · ${languageName(s.source)} → ${languageName(s.target)} · ${t('history.files', {done: done.length, total: job.files.length})}`),
           job.cost?.input || job.cost?.cost ? h('small', {class: 'block muted'}, [
             job.cost.input ? t('history.tokens', {input: job.cost.input, output: job.cost.output ?? 0}) : null,
-            job.cost.cost !== null ? t('history.cost', {cost: Number(job.cost.cost).toFixed(4), currency: job.cost.currency || ''}) : null,
-          ].filter(Boolean).join(' · ')) : null),
+            job.cost.cost !== null ? t('history.cost', {cost: Number(job.cost.cost).toFixed(4), currency: job.cost.currency || ''}) + (job.cost.estimated ? ' ' + t('history.costEstimated') : '') : null,
+          ].filter(Boolean).join(' · ')) : null,
+          s.naming && (s.naming.format !== 'keep' || s.naming.bilingual) ? h('small', {class: 'block muted'}, [
+            s.naming.format !== 'keep' ? t('history.format', {format: s.naming.format.toUpperCase()}) : null, s.naming.bilingual ? t('naming.bilingual') : null,
+          ].filter(Boolean).join(' · ')) : null,
+          job.paused && job.pauseReason ? h('p', {class: 'warn', role: 'note'}, t('budget.paused.' + job.pauseReason), ' ', h('a', {href: '#/settings/budget'}, t('budget.open'))) : null),
         h('div', {class: 'actions'},
-          active && !job.paused ? h('button', {onclick: run(async () => { await api('POST', base + '/pause', {}); await refresh(); })}, t('history.pause')) : null,
-          active && job.paused ? h('button', {class: 'primary', onclick: run(async () => { await api('POST', base + '/resume', {}); await refresh(); })}, t('history.resume')) : null,
-          active ? h('button', {onclick: run(async () => { await api('POST', base + '/cancel', {}); await refresh(); })}, t('history.cancel')) : null,
-          failed ? h('button', {onclick: run(async () => { await api('POST', base + '/retry', {}); await refresh(); })}, t('history.retry')) : null,
+          active && !job.paused ? h('button', {onclick: run(async () => { await api('POST', base + '/pause', {}); await reload(); })}, t('history.pause')) : null,
+          active && job.paused ? h('button', {class: 'primary', onclick: run(async () => { await api('POST', base + '/resume', {}); await reload(); })}, t('history.resume')) : null,
+          active ? h('button', {onclick: run(async () => { await api('POST', base + '/cancel', {}); await reload(); })}, t('history.cancel')) : null,
+          failed ? h('button', {onclick: run(async () => { await api('POST', base + '/retry', {}); await reload(); })}, t('history.retry')) : null,
           done.length ? h('button', {onclick: run(async () => {
             const entries = [];
             for (const f of done) entries.push(await api('GET', `${base}/files/${f.id}`));
@@ -87,7 +62,7 @@ export function render(container) {
           h('button', {class: 'danger', disabled: job.files.some(f => f.state === 'running'), onclick: run(async () => {
             if (!confirm(t('history.confirmDelete'))) return;
             await api('DELETE', base);
-            await refresh();
+            await reload();
           })}, t('common.delete')))),
       h('ul', {class: 'file-list'}, job.files.map(f => h('li', {class: 'file'},
         h('div', {class: 'file-info'}, h('strong', {}, f.output), h('small', {class: 'muted'}, f.name), f.error ? h('small', {class: 'error'}, errorText(f.error)) : null,
@@ -102,22 +77,42 @@ export function render(container) {
           h('a', {class: 'button', href: `#/editor/${job.id}/${f.id}`}, t('history.edit'))) : null))));
   }
 
+  const isActive = job => job.files.some(f => ACTIVE.includes(f.state));
+
   async function refresh() {
-    const jobs = await api('GET', '/api/jobs');
+    let jobs;
+    try {
+      jobs = await api('GET', '/api/jobs');
+    } catch (e) {
+      status.textContent = errorText(e.message);
+      return;
+    }
     if (stopped) return;
+    anyActive = jobs.some(isActive);
+    const shown = jobs.filter(j => (mode === 'queue' ? isActive(j) : !isActive(j)));
+    const other = jobs.length - shown.length;
     clear(list);
-    if (!jobs.length) list.append(h('p', {class: 'muted'}, t('history.empty'), ' ', h('a', {href: '#/translate'}, t('history.start'))));
-    for (const job of jobs) list.append(jobCard(job));
-    clearTimeout(timer);
-    const active = jobs.some(j => j.files.some(f => ACTIVE.includes(f.state)));
-    timer = setTimeout(() => refresh().catch(() => {}), active ? 2000 : 15000);
+    if (!shown.length) {
+      list.append(h('p', {class: 'muted'}, t(mode === 'queue' ? 'queue.empty' : 'history.empty'), ' ',
+        h('a', {href: '#/translate'}, t('history.start'))));
+    }
+    for (const job of shown) list.append(jobCard(job));
+    if (other) list.append(h('p', {class: 'muted'}, h('a', {href: mode === 'queue' ? '#/history' : '#/queue'}, t(mode === 'queue' ? 'queue.toHistory' : 'history.toQueue', {n: other}))));
   }
 
-  fill(container, h('h1', {}, t('history.title')), status, list, editor);
-  refresh().catch(e => { status.textContent = errorText(e.message); });
+  async function reload() {
+    await refresh();
+  }
+
+  fill(container, h('h1', {}, t(mode === 'queue' ? 'queue.title' : 'history.title')), status, list);
+  const stop = watch('jobs', refresh, {active: () => anyActive});
 
   return () => {
     stopped = true;
-    clearTimeout(timer);
+    stop();
   };
+}
+
+export function render(container) {
+  return renderJobs(container, 'history');
 }

@@ -8,8 +8,11 @@ import * as usageView from './views/usage.mjs';
 import * as mediaView from './views/media.mjs';
 import * as editorView from './views/editor.mjs';
 import * as glossariesView from './views/glossaries.mjs';
+import * as overviewView from './views/overview.mjs';
+import * as queueView from './views/queue.mjs';
+import {disconnect} from './live.mjs';
 
-const views = {translate: translateView, media: mediaView, history: historyView, editor: editorView, glossaries: glossariesView, usage: usageView, settings: settingsView};
+const views = {overview: overviewView, translate: translateView, queue: queueView, media: mediaView, history: historyView, editor: editorView, glossaries: glossariesView, usage: usageView, settings: settingsView};
 const root = document.getElementById('app');
 let cleanup = null;
 
@@ -24,8 +27,8 @@ export function applyPreferences() {
 darkQuery.addEventListener('change', applyPreferences);
 
 function route() {
-  const [name = 'translate', ...rest] = location.hash.replace(/^#\/?/, '').split('/');
-  return {name: views[name] ? name : 'translate', rest};
+  const [name = 'overview', ...rest] = location.hash.replace(/^#\/?/, '').split('/');
+  return {name: views[name] ? name : 'overview', rest};
 }
 
 function navLink(name, label, current) {
@@ -70,13 +73,16 @@ function render() {
   const header = h('header', {},
     h('div', {class: 'brand'}, h('span', {class: 'logo', 'aria-hidden': 'true'}, 'S'), 'SubFlow'),
     h('nav', {'aria-label': t('nav.label')},
+      navLink('overview', t('nav.overview'), name),
       navLink('translate', t('nav.translate'), name),
       navLink('media', t('nav.media'), name),
+      navLink('queue', t('nav.queue'), name),
       navLink('history', t('nav.history'), name === 'editor' ? 'history' : name),
       navLink('glossaries', t('nav.glossaries'), name),
       navLink('usage', t('nav.usage'), name),
       navLink('settings', t('nav.settings'), name)),
     h('button', {class: 'link', id: 'logout', onclick: async () => {
+      disconnect();
       await api('POST', '/api/auth/logout', {}).catch(() => {});
       state.user = null;
       state.csrf = null;
@@ -89,6 +95,7 @@ function render() {
 }
 
 setUnauthorizedHandler(() => {
+  disconnect();
   if (!state.user) return;
   state.user = null;
   state.csrf = null;

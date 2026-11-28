@@ -13,7 +13,7 @@ function sources(dir) {
 }
 
 const dynamic = {
-  'nav.': ['translate', 'media', 'history', 'editor', 'glossaries', 'usage', 'settings'],
+  'nav.': ['overview', 'queue', 'translate', 'media', 'history', 'editor', 'glossaries', 'usage', 'settings'],
   'glossary.gender.': ['none', 'm', 'f', 'n', 'x'],
   'editor.note.': ['edit', 'restore'],
   'profiles.preset.': ['economy', 'standard', 'quality'],
@@ -28,7 +28,10 @@ const dynamic = {
   'usage.col.': ['provider', 'calls', 'chars', 'input', 'output', 'reasoning', 'cost'],
   'prices.col.': ['provider', 'model', 'price', 'updated', 'actions'],
   'state.': ['queued', 'running', 'completed', 'failed', 'cancelled'],
-  'settings.tab.': ['general', 'providers', 'profiles', 'engine', 'emby', 'limits', 'security', 'archive', 'about'],
+  'settings.tab.': ['general', 'providers', 'profiles', 'engine', 'emby', 'limits', 'budget', 'backup', 'security', 'archive', 'about'],
+  'budget.left.': ['day', 'month'],
+  'budget.paused.': ['job', 'day', 'month', 'unknown_price', 'currency'],
+  'overview.noBudget.': ['day', 'month', 'job'],
   'providers.testFail.': ['auth', 'not_found', 'rate_limit', 'server', 'request', 'network', 'timeout', 'invalid'],
   'encoding.': ['utf8', 'windows-1250', 'iso-8859-2', 'windows-1252', 'windows-1251', 'windows-874', 'shift_jis', 'euc-kr', 'gbk', 'big5'],
 };
@@ -48,7 +51,7 @@ test('Każdy klucz użyty w interfejsie istnieje w słowniku', () => {
       else used.add(m[1]);
     }
   }
-  for (const k of ['glossary.kindLabel', 'glossary.term', 'glossary.translation', 'glossary.genderLabel', 'glossary.notes', 'glossary.actions', 'media.col.name', 'media.col.status', 'media.col.tracks', 'media.col.source', 'media.col.pick', 'media.col.output', 'media.col.chars']) used.add(k);
+  for (const k of ['glossary.kindLabel', 'glossary.term', 'glossary.translation', 'glossary.genderLabel', 'glossary.notes', 'glossary.actions', 'media.col.name', 'media.col.status', 'media.col.tracks', 'media.col.source', 'media.col.pick', 'media.col.output', 'media.col.chars', 'overview.col.date', 'overview.col.engine', 'overview.col.files', 'overview.col.state', 'queue.title', 'queue.empty', 'queue.toHistory', 'history.toQueue']) used.add(k);
   const missing = [...used].filter(k => !(k in pl) || !(k in en));
   assert.deepEqual(missing, []);
 });

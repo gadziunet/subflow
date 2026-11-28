@@ -13,7 +13,7 @@ export const language = () => current;
 
 export function t(key, vars = {}) {
   const text = dictionaries[current][key] ?? dictionaries.pl[key] ?? key;
-  return text.replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? '');
+  return text.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? vars[name] ?? '' : m));
 }
 
 export function errorText(message) {

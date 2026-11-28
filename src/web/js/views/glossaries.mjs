@@ -1,6 +1,7 @@
 import {api} from '../api.mjs';
 import {h, fill, field, select} from '../dom.mjs';
 import {t, errorText} from '../i18n.mjs';
+import {decode} from '../files.mjs';
 
 const GENDERS = ['', 'm', 'f', 'n', 'x'];
 
@@ -74,7 +75,40 @@ export function render(container, ctx) {
       h('div', {class: 'table-wrap'}, h('table', {class: 'glossary-table'},
         h('thead', {}, h('tr', {}, ['glossary.kindLabel', 'glossary.term', 'glossary.translation', 'glossary.genderLabel', 'glossary.notes', 'glossary.actions'].map(k => h('th', {scope: 'col'}, t(k))))),
         h('tbody', {}, g.entries.map(e => entryRow(g, e)), entryRow(g, null)))),
-      h('p', {class: 'muted'}, t('glossary.usage')));
+      h('p', {class: 'muted'}, t('glossary.usage')),
+      csvBox(g));
+  }
+
+  function csvBox(g) {
+    const file = h('input', {type: 'file', id: 'gl-csv', accept: '.csv,text/csv'});
+    const replace = h('input', {type: 'checkbox', id: 'gl-csv-replace'});
+    const result = h('p', {class: 'status', role: 'status', 'aria-live': 'polite'});
+    return h('details', {class: 'advanced'},
+      h('summary', {}, t('glossary.csv')),
+      h('p', {class: 'muted'}, t('glossary.csvHint')),
+      h('pre', {class: 'changelog'}, 'kind,term,translation,gender,notes\ncharacter,Kai,Kai,m,\nterm,Sunset Bay,Zatoka Zachodu,,'),
+      h('div', {class: 'actions'},
+        h('a', {class: 'button', href: `/api/glossaries/${g.id}/csv`, download: ''}, t('glossary.csvExport'))),
+      h('div', {class: 'grid'}, field(t('glossary.csvFile'), file)),
+      h('label', {class: 'check'}, replace, t('glossary.csvReplace')),
+      h('div', {class: 'actions'}, h('button', {class: 'primary', id: 'gl-csv-import', onclick: async () => {
+        result.textContent = '';
+        result.classList.remove('error');
+        const f = file.files[0];
+        if (!f) return;
+        try {
+          if (replace.checked && !confirm(t('glossary.csvReplaceConfirm', {name: g.name}))) return;
+          const text = decode(new Uint8Array(await f.arrayBuffer()), 'windows-1250');
+          const r = await api('POST', `/api/glossaries/${g.id}/csv`, {text, replace: replace.checked});
+          await loadList();
+          await loadDetail();
+          status.textContent = t('glossary.csvDone', {added: r.added, updated: r.updated});
+        } catch (e) {
+          result.classList.add('error');
+          result.textContent = errorText(e.message);
+        }
+      }}, t('glossary.csvImport'))),
+      result);
   }
 
   fill(container, h('h1', {}, t('glossary.title')), status, h('div', {class: 'two-col'}, listBox, detail));

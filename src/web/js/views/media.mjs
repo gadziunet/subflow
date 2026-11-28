@@ -1,8 +1,10 @@
 import {api, state} from '../api.mjs';
 import {h, clear, fill, field, select, formatDate, formatNumber} from '../dom.mjs';
 import {t, errorText, language, languageName, LANGUAGE_CODES} from '../i18n.mjs';
+import {watch} from '../live.mjs';
+import {namingControls} from '../naming.mjs';
 
-const view = {rootId: null, path: '', recursive: true, filter: 'all', checked: new Set(), picks: new Map(), touched: new Set(), suffix: null, target: null, connectionId: null, profileId: '', glossaryId: ''};
+const view = {rootId: null, path: '', recursive: true, filter: 'all', checked: new Set(), picks: new Map(), touched: new Set(), suffix: null, target: null, connectionId: null, profileId: '', glossaryId: '', naming: null};
 const FILTERS = ['all', 'missing', 'has', 'forced', 'unknown', 'nosource'];
 const fmt = n => formatNumber(n ?? 0, language());
 
@@ -35,7 +37,7 @@ export function render(container) {
   const planBox = h('section', {class: 'panel', 'aria-labelledby': 'm-plan'});
   let roots = [];
   let items = [];
-  let timer = null;
+  let stopScanWatch = null;
   let stopped = false;
 
   const fail = e => { status.textContent = errorText(e.message); };
@@ -106,16 +108,16 @@ export function render(container) {
       const s = await api('GET', '/api/media/scans/' + id);
       status.textContent = s.state === 'running' ? t('media.scanning', {done: s.done, total: s.total || '…'}) :
         s.state === 'failed' ? errorText(s.error) : t('media.scanDone', {n: s.done}) + (s.warnings.length ? ' ' + s.warnings.join(' ') : '');
-      if (s.state === 'running') {
-        timer = setTimeout(() => poll().catch(fail), 700);
-        return;
-      }
+      if (s.state === 'running') return;
+      stopScanWatch?.();
+      stopScanWatch = null;
       scanButton.disabled = false;
       view.checked.clear();
       await loadBrowser();
       await loadItems();
     };
-    await poll();
+    stopScanWatch?.();
+    stopScanWatch = watch('scan', () => poll().catch(fail), {active: () => true});
   }
 
   async function loadItems() {
@@ -178,9 +180,11 @@ export function render(container) {
   function updatePlanButton() {
     const n = selectedItems().length;
     planButton.textContent = t('media.dryRun', {n});
+    namingCtl?.refresh();
     planButton.disabled = !n || (!view.connectionId && !view.profileId);
   }
 
+  let namingCtl = null;
   let connections = [];
   let profiles = [];
   let glossaries = [];
@@ -188,12 +192,16 @@ export function render(container) {
   function renderPlanForm() {
     view.target ??= state.settings.target === 'auto' ? 'pl' : state.settings.target;
     view.suffix ??= '.' + view.target;
+    view.naming ??= {template: state.settings.template || '', format: state.settings.format || 'keep', bilingual: !!state.settings.bilingual};
     const provider = connections.length ? select(connections.map(c => [c.id, c.model ? `${c.name} · ${c.model}` : c.name]), view.connectionId, {id: 'm-provider', onchange: e => { view.connectionId = e.target.value; updatePlanButton(); }})
       : h('p', {class: 'notice'}, t('translate.noProviders'), ' ', h('a', {href: '#/settings/providers'}, t('translate.addProvider')));
     const target = select(LANGUAGE_CODES.filter(c => c !== 'auto').map(c => [c, languageName(c)]), view.target, {id: 'm-target', onchange: e => { view.target = e.target.value; }});
-    const preview = h('output', {class: 'preview'});
-    const suffix = h('input', {id: 'm-suffix', value: view.suffix, maxlength: 80, oninput: e => { view.suffix = e.target.value; preview.textContent = 'Show.S01E01' + view.suffix + '.srt'; }});
-    preview.textContent = 'Show.S01E01' + view.suffix + '.srt';
+    const naming = namingControls(view.naming, () => ({
+      files: selectedItems().slice(0, 20).map(it => it.name.replace(/\.[^.]+$/, '') + '.srt'), suffix: view.suffix, source: 'en', target: view.target,
+      engine: connections.find(c => c.id === view.connectionId)?.type || '',
+    }), v => { view.naming = v; });
+    namingCtl = naming;
+    const suffix = h('input', {id: 'm-suffix', value: view.suffix, maxlength: 80, oninput: e => { view.suffix = e.target.value; naming.refresh(); }});
     planButton.onclick = () => runPlan().catch(fail);
     updatePlanButton();
     const providerField = field(t('translate.provider'), provider);
@@ -204,6 +212,7 @@ export function render(container) {
       if (p) {
         view.target = p.target;
         view.suffix = p.suffix;
+        view.naming = p.naming;
         if (p.glossaryId) view.glossaryId = p.glossaryId;
       }
       renderPlanForm();
@@ -214,7 +223,8 @@ export function render(container) {
       h('div', {class: 'grid'},
         profiles.length ? field(t('profiles.profile'), profile) : null,
         glossaries.length ? field(t('nav.glossaries'), glossary) : null,
-        providerField, field(t('translate.target'), target), field(t('translate.suffix'), suffix), field(t('translate.preview'), preview)),
+        providerField, field(t('translate.target'), target), field(t('translate.suffix'), suffix)),
+      naming.element,
       h('p', {class: 'muted'}, t('media.dryRunHint')),
       h('div', {class: 'actions'}, planButton),
       h('div', {id: 'plan-result'}));
@@ -226,11 +236,12 @@ export function render(container) {
     const box = planBox.querySelector('#plan-result');
     fill(box, h('p', {class: 'muted'}, t('media.preparing')));
     try {
+      const budgetState = api('GET', '/api/budget').catch(() => null);
       const p = await api('POST', '/api/media/plans', {
-        connectionId: view.connectionId, profileId: view.profileId || undefined, glossaryId: view.glossaryId || undefined, source: 'en', target: view.target, suffix: view.suffix,
+        connectionId: view.connectionId, profileId: view.profileId || undefined, glossaryId: view.glossaryId || undefined, source: 'en', target: view.target, suffix: view.suffix, naming: view.naming,
         items: selectedItems().map(it => ({itemId: it.id, trackId: view.picks.get(it.id)})),
       });
-      renderPlan(box, p);
+      renderPlan(box, p, await budgetState);
     } catch (e) {
       fill(box, h('p', {class: 'error'}, errorText(e.message)));
     } finally {
@@ -238,18 +249,33 @@ export function render(container) {
     }
   }
 
-  function renderPlan(box, p) {
+  function renderPlan(box, p, budget) {
     const e = p.estimate;
     const lines = [t('media.planFiles', {n: p.files, chars: fmt(p.chars), units: fmt(p.units)})];
     if (e.inputTokens) lines.push(t('media.planTokens', {inLo: fmt(e.inputTokens[0]), inHi: fmt(e.inputTokens[1]), outLo: fmt(e.outputTokens[0]), outHi: fmt(e.outputTokens[1])}));
     lines.push(e.cost ? t('media.planCost', {lo: e.cost[0].toFixed(4), hi: e.cost[1].toFixed(4), cur: e.currency}) : t('media.planNoPrice'));
+    const over = [];
+    if (budget && e.cost && e.currency === budget.currency) {
+      for (const k of ['day', 'month']) {
+        const b = budget[k];
+        if (b.limit) {
+          const left = b.limit - b.spent - b.reserved;
+          lines.push(t('budget.left.' + k, {left: Math.max(0, left).toFixed(4), limit: b.limit, cur: budget.currency}));
+          if (e.cost[1] > left) over.push(k);
+        }
+      }
+      if (budget.job.limit && e.cost[1] > budget.job.limit) over.push('job');
+    }
+    if (budget?.strict && !e.cost) over.push('price');
+    if (p.naming?.format && p.naming.format !== 'keep') lines.push(t('media.planFormat', {format: p.naming.format.toUpperCase()}));
+    if (p.naming?.bilingual) lines.push(t('naming.bilingual'));
     const confirmButton = h('button', {class: 'primary', id: 'confirm-plan', disabled: !p.files || !p.dailyLimit.fits, onclick: async () => {
       confirmButton.disabled = true;
       try {
         const r = await api('POST', `/api/media/plans/${p.id}/confirm`, {});
         view.picks.clear();
         view.touched.clear();
-        location.hash = '#/history';
+        location.hash = '#/queue';
         if (r.skipped.length > p.skipped.length) status.textContent = t('media.skippedLater');
       } catch (err) {
         status.textContent = errorText(err.message);
@@ -260,6 +286,7 @@ export function render(container) {
       h('h3', {}, t('media.planTitle')),
       h('ul', {}, lines.map(l => h('li', {}, l))),
       !p.dailyLimit.fits ? h('p', {class: 'error'}, t('media.overLimit')) : null,
+      over.length ? h('p', {class: 'warn'}, t('budget.planWarn')) : null,
       p.entries.length ? h('div', {class: 'table-wrap'}, h('table', {},
         h('thead', {}, h('tr', {}, ['media.col.source', 'media.col.output', 'media.col.chars'].map(k => h('th', {scope: 'col'}, t(k))))),
         h('tbody', {}, p.entries.map(en => h('tr', {},
@@ -306,6 +333,6 @@ export function render(container) {
 
   return () => {
     stopped = true;
-    clearTimeout(timer);
+    stopScanWatch?.();
   };
 }
