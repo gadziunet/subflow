@@ -81,7 +81,7 @@ jobs:
           docker logs unraid
           [ "$(stat -c %u:%g /tmp/unraid-data)" = "99:100" ]
           [ "$(stat -c %u /tmp/unraid-data/subflow.sqlite)" = "99" ]
-          [ "$(docker exec unraid sh -c 'cat /proc/1/status /proc/$(pgrep -f src/server/index.mjs)/status' | awk '/^Uid:/{print $2}' | tail -1)" = "99" ]
+          [ "$(docker exec unraid sh -c 'stat -c %u /proc/$(pidof node)')" = "99" ]
           docker run --rm --user 0:0 -e PUID=0 --entrypoint /sbin/tini subflow:ci -- /usr/local/bin/subflow-entrypoint true && exit 1 || echo "PUID=0 odrzucone"
           docker rm -f unraid
           rm -f .env compose.ci.yml
