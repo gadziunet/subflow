@@ -1,3 +1,7 @@
+[1.0.7]
+* Pobierane napisy zapisywane w UTF-8 z BOM (poprawne polskie znaki w odtwarzaczach i telewizorach)
+* Wczytywanie plików UTF-16 oraz wybór kodowania dla starszych plików (np. Windows-1250)
+
 [1.0.6]
 * Usunięte pole klucza API (tryb self-hosted): lista silników pokazuje tylko te z kluczem w env, razem z modelem
 * Log przy starcie pokazuje aktywne silniki
