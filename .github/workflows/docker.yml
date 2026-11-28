@@ -72,7 +72,7 @@ jobs:
       - name: Test startu jako root z PUID/PGID (szablon Unraid)
         run: |
           sudo mkdir -p /tmp/unraid-data /tmp/unraid-media/Seriale && sudo chown 0:0 /tmp/unraid-data
-          docker run -d --name unraid -p 127.0.0.1:8081:8080 -v /tmp/unraid-data:/data \
+          docker run -d --name unraid -p 127.0.0.1:8081:8080 -v /tmp/unraid-data:/data -v /tmp/unraid-media:/media \
             -e APP_SECRET="$(openssl rand -hex 32)" -e ADMIN_PASSWORD=ci-password-123456 -e PUID=99 -e PGID=100 \
             --user 0:0 --read-only --tmpfs /tmp:size=256m --cap-drop=ALL --cap-add=CHOWN --cap-add=SETUID --cap-add=SETGID --cap-add=DAC_READ_SEARCH \
             --security-opt=no-new-privileges:true subflow:ci
