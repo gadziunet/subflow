@@ -2,7 +2,7 @@ name: Docker image
 
 on:
   push:
-    branches: [main]
+    branches: [main, v2]
     tags: ['v*', '[0-9]*']
   workflow_dispatch:
 
@@ -21,9 +21,8 @@ jobs:
         run: |
           tag="${GITHUB_REF_NAME#v}"
           pkg=$(node -p "require('./package.json').version")
-          man=$(node -p "require('./CloudronManifest.json').version")
-          if [ "$tag" != "$pkg" ] || [ "$tag" != "$man" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME nie zgadza się z wersją (package.json: $pkg, CloudronManifest.json: $man)"
+          if [ "$tag" != "$pkg" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME nie zgadza się z wersją w package.json ($pkg)"
             exit 1
           fi
 
@@ -47,12 +46,13 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=edge,branch=main
+            type=raw,value=v2,enable=${{ github.ref == 'refs/heads/v2' }}
             type=semver,pattern={{version}}
 
       - uses: docker/build-push-action@v6
         with:
           context: .
-          file: Dockerfile.cloudron
+          file: Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -68,10 +68,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Opis wydania z CHANGELOG
+      - name: Opis wydania z CHANGELOG.md
         run: |
           ver="${GITHUB_REF_NAME#v}"
-          awk -v v="[$ver]" '$0==v{f=1;next} /^\[/{f=0} f' CHANGELOG | sed '/^$/d' > notes.md
+          awk -v v="## [$ver]" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed '/^$/d' > notes.md
           [ -s notes.md ] || echo "Wersja $ver" > notes.md
           printf '\nObraz: `ghcr.io/%s:%s`\n' "$GITHUB_REPOSITORY" "$ver" >> notes.md
           cat notes.md

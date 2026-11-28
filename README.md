@@ -35,25 +35,11 @@ Modele i kombinacje języków mogą wymagać dostosowania. Nie sprawdzono prawdz
 
 Do 50 plików po 500 KB. Wejście: UTF-8, UTF-16 (z BOM) albo wybrane kodowanie dla starszych plików (np. Windows-1250). Wynik zawsze w UTF-8 z BOM, żeby odtwarzacze i telewizory poprawnie pokazywały polskie znaki. sufiks przed rozszerzeniem, SRT/ASS/SSA/VTT. Kolejka trwała, automatyczny postęp, anulowanie pomiędzy partiami, ponawianie błędnych plików od początku (możliwe ponowne naliczenie kosztu), historia, pobieranie ZIP i edycja. Restart wznawia pliki od początku, nie od ostatniej partii. Jeden worker. Klucze zaszyfrowane w bazie, treść napisów nie jest szyfrowana na dysku. Retencja dotyczy zakończonych zadań, sprzątanie co minutę; usunięcie rekordu nie gwarantuje bezpiecznego wymazania kopii SQLite i backupów. Edycja sprawdza czy parser znajduje dialog, nie gwarantuje zachowania wszystkich czasów. Brak pełnego kontekstu między odcinkami, słowników, deduplikacji, resetowania haseł. Nie testowano przeglądarki ani Dockera. 
 
-## Cloudron
+## Obraz Docker i wydania
 
-Pliki pakietu: `CloudronManifest.json`, `Dockerfile.cloudron`, `cloudron/start.sh`, `cloudron/env.template`.
+Obraz buduje GitHub Actions (`.github/workflows/docker.yml`) z `Dockerfile`: push do `main` daje tag `edge`, push do `v2` daje tag `v2`, tag `1.0.0` lub `v1.0.0` daje tag `1.0.0` w `ghcr.io/gadziunet/subflow`.
 
-Obraz buduje GitHub Actions (`.github/workflows/docker.yml`): push do `main` daje tag `edge`, tag `1.0.0` lub `v1.0.0` daje tag `1.0.0` w `ghcr.io/gadziunet/subflow`.
-
-Instalacja ręczna z CLI:
-
-```sh
-cloudron install --image ghcr.io/gadziunet/subflow:edge --location subflow.example.com
-```
-
-Nowe wydanie: podbij wersję w `package.json` i `CloudronManifest.json`, dopisz sekcję `[x.y.z]` na górze `CHANGELOG`, zrób commit, potem `git tag x.y.z && git push --tags` (tag może być też z literą v, np. `v1.0.2`). Actions sprawdzi, czy tag zgadza się z wersją, zbuduje obraz `x.y.z` i utworzy wydanie na GitHubie z opisem z `CHANGELOG`.
-
-Albo lokalny build: `cloudron build`, potem `cloudron install`.
-
-Przy pierwszym starcie `start.sh` tworzy `/app/data/env` z losowym `APP_SECRET` i hasłem admina. Hasło: Terminal aplikacji, `grep ADMIN_PASSWORD /app/data/env`. Klucze API wpisujesz w tym pliku i restartujesz aplikację. Zmienne ustawione przez `cloudron env set` mają pierwszeństwo przed plikiem. `SECURE_COOKIE=true` jest ustawiane zawsze (Cloudron daje HTTPS). Dane i baza SQLite są w `/app/data` i trafiają do backupu Cloudron.
-
-Za proxy Cloudron wszyscy klienci mają ten sam adres IP, więc limit logowania (20 prób na minutę) jest wspólny dla wszystkich.
+Nowe wydanie: podbij wersję w `package.json`, dopisz sekcję `## [x.y.z]` na górze `CHANGELOG.md`, zrób commit, potem `git tag x.y.z && git push --tags`. Actions sprawdzi, czy tag zgadza się z wersją, zbuduje obraz `x.y.z` i utworzy (albo uzupełni) wydanie na GitHubie z opisem z `CHANGELOG.md`.
 
 ## Testy
 
