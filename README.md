@@ -1,46 +1,111 @@
 # SubFlow
 
-Node.js 22, SQLite, kolejka serwerowa (jeden proces i jeden worker), konta, historia, edycja, eksport ZIP, panel administratora. Nie wymaga instalowania paczek npm.
+Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę: Scaleway AI, OpenAI, dowolne API zgodne z OpenAI (np. Ollama), Gemini, DeepL, Google Cloud Translation albo własny LibreTranslate. Aplikacja do samodzielnego hostowania, dla jednego właściciela, z własnymi kluczami API.
 
-## Instalacja Docker Compose
+> **Status: 2.0.0-alpha.1.** Wersja rozwojowa (gałąź `v2`). Stabilna wersja to 1.0.7 na gałęzi `main`. Plan i stan prac: `CLAUDE.md`, `docs/v2/`.
+
+## Co działa
+
+- Tłumaczenie do 50 plików naraz (do 500 KB każdy), przeciąganie plików, wybór kodowania dla plików spoza UTF-8 (np. Windows-1250).
+- Wynik w UTF-8 z BOM — poprawne polskie znaki w odtwarzaczach i telewizorach. Pobieranie pojedynczo lub jako ZIP.
+- Trwała kolejka zadań, historia, ponawianie błędów, edytor wyniku.
+- Dostawcy i klucze API w panelu ustawień: klucz szyfrowany na serwerze, nigdy nie wraca do przeglądarki. Test połączenia sprawdza klucz i pobiera listę modeli bez płatnego tłumaczenia.
+- Interfejs po polsku i angielsku, motyw jasny, ciemny lub systemowy.
+- Jeden właściciel, bez rejestracji. Logowanie z ochroną CSRF i limitem prób.
+
+## Instalacja (Docker Compose)
 
 ```sh
+git clone https://github.com/gadziunet/subflow.git
+cd subflow
 cp .env.example .env
-openssl rand -hex 32
-nano .env
-# Wstaw losowy wynik jako APP_SECRET i ustaw ADMIN_PASSWORD (min. 12 znaków).
+openssl rand -hex 32        # wynik wklej jako APP_SECRET w .env
+nano .env                   # ustaw ADMIN_PASSWORD (min. 12 znaków)
 docker compose up -d --build
 docker compose logs -f
 ```
 
-Domyślnie http://127.0.0.1:8080. LAN: BIND_ADDRESS=0.0.0.0, ogranicz dostęp firewallem. Przy dostępie niezaufanym obowiązkowo HTTPS. Portainer: stack z repozytorium Git zawierającym całe źródło i plik .env na serwerze (lub dostosuj env_file); samo wklejenie YAML nie zapewnia kontekstu budowania. Nie uruchamiaj więcej niż jednej repliki. Dane w wolumenie subflow-data; backup wykonuj po zatrzymaniu usługi, zachowaj APP_SECRET osobno. Zmiana ADMIN_PASSWORD po pierwszym uruchomieniu nie zmienia istniejącego hasła. Brak migracji z 0.1 (nie miała bazy).
+Aplikacja działa pod `http://127.0.0.1:8080`. Zaloguj się jako `admin` (lub `ADMIN_USER`) hasłem z `ADMIN_PASSWORD`, potem dodaj dostawcę w **Ustawienia → Dostawcy**.
 
-## Publiczny serwis
+- `ADMIN_PASSWORD` jest potrzebne tylko przy pierwszym starcie. Później hasło zmieniasz w **Ustawienia → Bezpieczeństwo**.
+- Klucze API możesz podać w `.env` (np. `SCALEWAY_API_KEY`). Są wczytywane tylko przy pierwszym starcie, potem panel jest jedynym miejscem ich zmiany.
+- Nie zmieniaj `APP_SECRET` po instalacji — zapisane klucze API przestaną się odszyfrowywać.
+- Dostęp z sieci lokalnej: `BIND_ADDRESS=0.0.0.0` i ogranicz dostęp firewallem.
 
-APP_MODE=public, SECURE_COOKIE=true, ALLOW_REGISTRATION=true (opcjonalnie), BIND_ADDRESS=127.0.0.1. Reverse proxy HTTPS musi znajdować się na tym samym hoście lub na odpowiednio skonfigurowanej prywatnej sieci. Użytkownicy wprowadzają własne klucze; klucze serwerowe są niedostępne w tym trybie. Limit dzienny znaków na konto, limit logowania według IP połączenia (za proxy wspólny), izolacja danych, scrypt, sesje HttpOnly/SameSite, szyfrowanie kluczy AES-GCM. Przed otwartą rejestracją potrzebne są CAPTCHA, limity globalne i dyskowe, weryfikacja adresu e-mail, odzyskiwanie haseł, monitoring i audyt. Nie jest to gotowy do nieograniczonej publicznej eksploatacji produkt.
+### Za reverse proxy z HTTPS
 
-## Dostawcy
+W `.env`:
 
-W trybie self-hosted strona nie ma pola klucza API. Lista silników pokazuje tylko dostawców z kluczem w env (LibreTranslate: ustawiony LIBRETRANSLATE_URL) razem z modelem. Aktywne silniki są też wypisywane w logu przy starcie. W trybie public użytkownicy wpisują własne klucze.
+```
+SECURE_COOKIE=true
+TRUSTED_PROXY=172.18.0.1
+```
 
-Google: włącz Cloud Translation API i billing, utwórz ograniczony klucz. https://cloud.google.com/translate/docs/basic/translating-text
-DeepL: klucz API Free lub Pro, DEEPL_FREE=false dla Pro. https://developers.deepl.com/
-OpenAI: klucz API oraz OPENAI_MODEL. https://platform.openai.com/docs/
-Gemini: klucz API oraz GEMINI_MODEL. https://ai.google.dev/gemini-api/docs
-Scaleway AI: klucz API (Secret Key) oraz SCALEWAY_MODEL; SCALEWAY_BASE_URL domyślnie https://api.scaleway.ai/v1 (API zgodne z OpenAI). https://www.scaleway.com/en/docs/generative-apis/
-LibreTranslate: tylko self-hosted, ustaw LIBRETRANSLATE_URL na zaufaną usługę dostępną z kontenera, opcjonalnie klucz. Silnik nie jest instalowany automatycznie. https://docs.libretranslate.com/
-Modele i kombinacje języków mogą wymagać dostosowania. Nie sprawdzono prawdziwych usług. Koszt rozlicza dostawca; limit znaków jest limitem aplikacji, nie gwarancją limitu kosztów. AI może popełnić błędy. Dialogi wysyłane do dostawcy. Nie przesyłaj danych, których nie masz prawa przetwarzać.
+`TRUSTED_PROXY` to adres IP proxy widziany przez kontener. Tylko od niego aplikacja przyjmuje `X-Forwarded-For`, dzięki czemu limit prób logowania działa osobno dla każdego klienta.
 
-## Funkcje i ograniczenia
+### Dane i kopia zapasowa
 
-Do 50 plików po 500 KB. Wejście: UTF-8, UTF-16 (z BOM) albo wybrane kodowanie dla starszych plików (np. Windows-1250). Wynik zawsze w UTF-8 z BOM, żeby odtwarzacze i telewizory poprawnie pokazywały polskie znaki. sufiks przed rozszerzeniem, SRT/ASS/SSA/VTT. Kolejka trwała, automatyczny postęp, anulowanie pomiędzy partiami, ponawianie błędnych plików od początku (możliwe ponowne naliczenie kosztu), historia, pobieranie ZIP i edycja. Restart wznawia pliki od początku, nie od ostatniej partii. Jeden worker. Klucze zaszyfrowane w bazie, treść napisów nie jest szyfrowana na dysku. Retencja dotyczy zakończonych zadań, sprzątanie co minutę; usunięcie rekordu nie gwarantuje bezpiecznego wymazania kopii SQLite i backupów. Edycja sprawdza czy parser znajduje dialog, nie gwarantuje zachowania wszystkich czasów. Brak pełnego kontekstu między odcinkami, słowników, deduplikacji, resetowania haseł. Nie testowano przeglądarki ani Dockera. 
+Baza SQLite jest w wolumenie `subflow-data` (w kontenerze `/data`). Kopię najprościej zrobić przy zatrzymanej aplikacji:
+
+```sh
+docker compose stop
+docker run --rm -v subflow_subflow-data:/data -v "$PWD":/backup alpine tar czf /backup/subflow-data.tgz -C /data .
+docker compose start
+```
+
+Przed każdą zmianą schematu bazy aplikacja sama robi kopię w `/data/backup/`.
+
+## Aktualizacja z 1.x
+
+1. Zrób kopię danych (patrz wyżej).
+2. Wersja 1.x trzymała dane w `/app/data`, 2.0 w `/data`. W `docker-compose.yml` podepnij stary wolumen pod nową ścieżkę, np. `- subflow-data:/data`. Kopiowanie plików nie jest potrzebne.
+3. Zostaw ten sam `APP_SECRET`. `ADMIN_PASSWORD` nie jest już wymagane.
+4. Uruchom 2.0. Przy pierwszym starcie aplikacja:
+   - zapisuje kopię bazy jako `/data/backup/subflow-v1-RRRRMMDD-GGMMSS.sqlite`,
+   - robi migrację w jednej transakcji (przy błędzie nic nie zostaje zmienione),
+   - konto admina staje się właścicielem, wszyscy są wylogowani,
+   - konta innych użytkowników trafiają do **Ustawienia → Dane z 1.x**, skąd przenosisz ich zadania do swojej historii albo je usuwasz. Nic nie jest usuwane automatycznie,
+   - klucze API z `.env` stają się dostawcami w panelu.
+
+### Powrót do 1.x
+
+```sh
+docker compose stop
+# w wolumenie: skopiuj /data/backup/subflow-v1-….sqlite jako /data/subflow.sqlite
+# i usuń /data/subflow.sqlite-wal oraz /data/subflow.sqlite-shm
+# potem uruchom obraz ghcr.io/gadziunet/subflow:1.0.7 z danymi w /app/data
+```
+
+## Ograniczenia tej wersji
+
+- Dialog w kilku liniach jest tłumaczony linia po linii, a tekst rozdzielony tagami (np. kursywą) w kawałkach. Poprawka w Etapie 2.
+- Brak kontekstu poprzednich dialogów, słowników, profili i rozliczania kosztów w tokenach. Limit dzienny liczy znaki dialogów.
+- Po restarcie aplikacji przerwany plik jest tłumaczony od początku.
+- Przeglądarka folderów z filmami (Media Browser) i integracja z Emby są zaplanowane na kolejne etapy.
+- Obraz Docker z gałęzi `v2` nie był testowany na prawdziwym hoście (CI buduje obraz, testy działają na Node 24).
+
+## Rozwój
+
+Wymagany Node.js 24. Bez zależności npm.
+
+```sh
+npm test
+APP_SECRET=$(openssl rand -hex 32) ADMIN_PASSWORD=haslo-testowe-123 DATA_DIR=./data npm start
+```
+
+Struktura: `src/server/` (API, baza, kolejka, dostawcy, parser), `src/web/` (interfejs bez kroku budowania), `test/`.
 
 ## Obraz Docker i wydania
 
-Obraz buduje GitHub Actions (`.github/workflows/docker.yml`) z `Dockerfile`: push do `main` daje tag `edge`, push do `v2` daje tag `v2`, tag `1.0.0` lub `v1.0.0` daje tag `1.0.0` w `ghcr.io/gadziunet/subflow`.
+GitHub Actions (`.github/workflows/docker.yml`) uruchamia testy i buduje obraz `ghcr.io/gadziunet/subflow`: push do `main` daje tag `edge`, push do `v2` tag `v2`, tag `x.y.z` (lub `vx.y.z`) tag `x.y.z` i wydanie na GitHubie z opisem z `CHANGELOG.md`. Przed wydaniem podbij wersję w `package.json` — Actions sprawdzi zgodność z tagiem.
 
-Nowe wydanie: podbij wersję w `package.json`, dopisz sekcję `## [x.y.z]` na górze `CHANGELOG.md`, zrób commit, potem `git tag x.y.z && git push --tags`. Actions sprawdzi, czy tag zgadza się z wersją, zbuduje obraz `x.y.z` i utworzy (albo uzupełni) wydanie na GitHubie z opisem z `CHANGELOG.md`.
+## Dostawcy — dokumentacja
 
-## Testy
+- Scaleway Generative APIs: https://www.scaleway.com/en/docs/generative-apis/
+- OpenAI: https://platform.openai.com/docs/
+- Gemini: https://ai.google.dev/gemini-api/docs
+- DeepL: https://developers.deepl.com/
+- Google Cloud Translation: https://cloud.google.com/translate/docs
+- LibreTranslate: https://docs.libretranslate.com/
 
-`npm test` na Node.js 22 — 4 testy parsera i nazewnictwa, 1 test integracyjny (logowanie, rejestracja, izolacja, tłumaczenie przez symulowane LibreTranslate, edycja, trwałość po restarcie i blokowanie konta). SQLite w Node 22 może generować ostrzeżenie o eksperymentalnym module. Lokalnie: ustaw zmienne środowiskowe i `npm start`.
+Koszt tłumaczenia rozlicza dostawca. Dialogi są wysyłane do wybranego dostawcy — tłumacz tylko materiały, do których masz prawa.

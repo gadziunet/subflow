@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {translateFile, parse, outputName} from '../subtitles.mjs';
+import {translateFile, parse, outputName} from '../src/server/subtitles.mjs';
 
 const upper = async items => items.map(x => x.toUpperCase());
 

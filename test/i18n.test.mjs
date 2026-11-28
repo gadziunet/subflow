@@ -1,0 +1,40 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readdirSync, readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import pl from '../src/web/i18n/pl.mjs';
+import en from '../src/web/i18n/en.mjs';
+
+const webJs = new URL('../src/web/js/', import.meta.url).pathname;
+
+function sources(dir) {
+  return readdirSync(dir, {withFileTypes: true}).flatMap(e =>
+    e.isDirectory() ? sources(join(dir, e.name)) : e.name.endsWith('.mjs') ? [readFileSync(join(dir, e.name), 'utf8')] : []);
+}
+
+const dynamic = {
+  'nav.': ['translate', 'history', 'settings'],
+  'state.': ['queued', 'running', 'completed', 'failed', 'cancelled'],
+  'settings.tab.': ['general', 'providers', 'limits', 'security', 'archive', 'about'],
+  'providers.testFail.': ['auth', 'not_found', 'rate_limit', 'server', 'request', 'network', 'timeout', 'invalid'],
+  'encoding.': ['utf8', 'windows-1250', 'iso-8859-2', 'windows-1252', 'windows-1251', 'windows-874', 'shift_jis', 'euc-kr', 'gbk', 'big5'],
+};
+
+test('PL i EN mają te same klucze', () => {
+  const keys = d => Object.keys(d).filter(k => typeof d[k] === 'string').sort();
+  assert.deepEqual(keys(en), keys(pl));
+  assert.deepEqual(Object.keys(en.languages).sort(), Object.keys(pl.languages).sort());
+  assert.deepEqual(Object.keys(en.errors).sort(), Object.keys(pl.errors).sort());
+});
+
+test('Każdy klucz użyty w interfejsie istnieje w słowniku', () => {
+  const used = new Set();
+  for (const code of sources(webJs)) {
+    for (const m of code.matchAll(/\bt\('([a-zA-Z0-9_.-]+)'\s*([,)+])/g)) {
+      if (m[2] === '+') (dynamic[m[1]] || assert.fail('Unknown dynamic key ' + m[1])).forEach(s => used.add(m[1] + s));
+      else used.add(m[1]);
+    }
+  }
+  const missing = [...used].filter(k => !(k in pl) || !(k in en));
+  assert.deepEqual(missing, []);
+});

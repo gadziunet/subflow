@@ -98,7 +98,7 @@ Przy starcie 2.0, gdy baza ma schemat v1:
 
 1. `schema_migrations(version, applied_at)` — wpis `1` oznacza schemat v1 zastany, kolejne numery to migracje 2.0. DDL w SQLite działa w transakcji (sprawdzone: `ROLLBACK` cofa `CREATE TABLE`).
 2. **Właściciel:** konto z rolą `admin` staje się właścicielem. Jego zadania i historia przechodzą bez zmian.
-3. **Inne konta:** zgodnie ze specyfikacją nie są scalane z właścicielem. Ich zadania trafiają do tabel `archive_users` i `archive_jobs`. W ustawieniach pojawia się sekcja „Dane z wersji 1.x”: przenieś wybrane zadania do historii albo usuń. Nic nie jest usuwane automatycznie.
+3. **Inne konta:** zgodnie ze specyfikacją nie są scalane z właścicielem. Dostają rolę `archived` (nie mogą się logować), ich zadania zostają przypisane do nich. (W Etapie 1 zrealizowane rolą zamiast osobnych tabel `archive_*` — mniej przenoszenia danych, ten sam efekt.) W ustawieniach pojawia się sekcja „Dane z wersji 1.x”: przenieś wybrane zadania do historii albo usuń. Nic nie jest usuwane automatycznie.
 4. `files` → `job_files` (nazwy kolumn bez zmian plus `source_kind`), stany: `queued/running/done/error/cancelled` → `queued/running/completed/failed/cancelled`.
 5. `jobs.secret` (klucz API zaszyfrowany w zadaniu) zostaje tylko dla zadań v1. Nowe zadania wskazują `provider_connections` i zapisują snapshot profilu bez klucza.
 6. `usage(uid, day, chars)` → `usage_events` z jednym zdarzeniem na dzień, oznaczonym jako `source='v1'`.

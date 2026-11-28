@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0-alpha.1]
+- Jeden właściciel zamiast kont: usunięte rejestracja, panel administratora i tryb public
+- Dostawcy i klucze API w panelu ustawień (szyfrowane, maskowane), test połączenia z listą modeli bez płatnego tłumaczenia
+- Nowy typ dostawcy: dowolne API zgodne z OpenAI (np. Ollama)
+- Ustawienia w panelu: język PL/EN, motyw jasny/ciemny/systemowy, domyślne języki, sufiks i kodowanie, limity
+- Nowy interfejs: Tłumaczenie plików, Historia, Ustawienia; wersja i lista zmian w stopce
+- Migracja bazy z 1.x z automatyczną kopią i możliwością powrotu; dane innych kont do ręcznego przeniesienia
+- Ochrona CSRF, zmiana hasła, zaufane proxy dla limitu logowania
+- Dzienny limit liczy faktycznie przetłumaczone znaki i kolejkę, a nie nieudane próby
+- Node.js 24, dane w /data, wycofany pakiet Cloudron
+
 ## [1.0.7]
 - Pobierane napisy zapisywane w UTF-8 z BOM (poprawne polskie znaki w odtwarzaczach i telewizorach)
 - Wczytywanie plików UTF-16 oraz wybór kodowania dla starszych plików (np. Windows-1250)
