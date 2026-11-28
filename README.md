@@ -60,9 +60,9 @@ TRUSTED_PROXY=172.18.0.1
 
 ### Foldery z filmami
 
-1. Podepnij folder w `docker-compose.yml`, np. `- /srv/media/seriale:/media/seriale`.
-2. W `.env` ustaw `MEDIA_ROOTS=Seriale=/media/seriale` (kilka folderów rozdziel przecinkami: `Seriale=/media/seriale,Filmy=/media/filmy`).
-3. Proces w kontenerze działa jako `PUID:PGID` z `.env` (domyślnie `1000:1000`). Żeby zapisywać napisy obok filmów, ten użytkownik lub jego grupa musi mieć prawo zapisu w folderze (np. `chown -R 1000:1000 /srv/media/seriale` albo wspólna grupa). Nie używaj `chmod 777`. Bez prawa zapisu skanowanie działa, a wynik pobierzesz z historii.
+1. Podepnij folder w `docker-compose.yml` pod `/media`, np. `- /srv/multimedia:/media`. W zakładce **Foldery** pojawi się jako „Multimedia” ze wszystkimi podfolderami — nic więcej nie trzeba ustawiać.
+2. Kilka osobnych folderów: podepnij każdy pod własną ścieżkę (np. `/seriale`, `/filmy`) i wpisz je w `.env`: `MEDIA_ROOTS=Seriale=/seriale,Filmy=/filmy`. `MEDIA_ROOTS` zastępuje automatyczny folder `/media`.
+3. Proces w kontenerze działa jako `PUID:PGID` z `.env` (domyślnie `1000:1000`). Żeby zapisywać napisy obok filmów, ten użytkownik lub jego grupa musi mieć prawo zapisu w folderze (np. `chown -R 1000:1000 /srv/multimedia` albo wspólna grupa). Nie używaj `chmod 777`. Bez prawa zapisu skanowanie działa, a wynik pobierzesz z historii.
 4. `docker compose up -d`, potem zakładka **Foldery**.
 
 Jak to działa:

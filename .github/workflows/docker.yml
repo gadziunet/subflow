@@ -71,7 +71,7 @@ jobs:
 
       - name: Test startu jako root z PUID/PGID (szablon Unraid)
         run: |
-          sudo mkdir -p /tmp/unraid-data && sudo chown 0:0 /tmp/unraid-data
+          sudo mkdir -p /tmp/unraid-data /tmp/unraid-media/Seriale && sudo chown 0:0 /tmp/unraid-data
           docker run -d --name unraid -p 127.0.0.1:8081:8080 -v /tmp/unraid-data:/data \
             -e APP_SECRET="$(openssl rand -hex 32)" -e ADMIN_PASSWORD=ci-password-123456 -e PUID=99 -e PGID=100 \
             --user 0:0 --read-only --tmpfs /tmp:size=256m --cap-drop=ALL --cap-add=CHOWN --cap-add=SETUID --cap-add=SETGID --cap-add=DAC_READ_SEARCH \
@@ -79,6 +79,7 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8081/api/health && break; sleep 2; done
           curl -fsS http://127.0.0.1:8081/api/health
           docker logs unraid
+          docker logs unraid 2>&1 | grep -q 'Media folders: Multimedia'
           [ "$(stat -c %u:%g /tmp/unraid-data)" = "99:100" ]
           [ "$(stat -c %u /tmp/unraid-data/subflow.sqlite)" = "99" ]
           [ "$(docker exec unraid sh -c 'stat -c %u /proc/$(pidof node)')" = "99" ]

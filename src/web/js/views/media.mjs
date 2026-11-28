@@ -310,7 +310,7 @@ export function render(container) {
     roots = await api('GET', '/api/media/roots');
     if (!roots.length) {
       fill(browser, h('h2', {}, t('media.noRootsTitle')), h('p', {}, t('media.noRoots')),
-        h('pre', {class: 'changelog'}, 'MEDIA_ROOTS=Seriale=/media/seriale,Filmy=/media/filmy\n\n# docker-compose.yml\nvolumes:\n  - /srv/media/seriale:/media/seriale'));
+        h('pre', {class: 'changelog'}, '# docker-compose.yml\nvolumes:\n  - /srv/multimedia:/media\n\n# Unraid: pole „Folder z filmami” = /mnt/user/multimedia'));
       results.hidden = true;
       planBox.hidden = true;
       return;

@@ -13,7 +13,7 @@ RUN npm test
 
 # Stage 3: runtime. No npm dependencies, no build step; the code is copied read-only, owned by root.
 FROM base AS runtime
-ENV NODE_ENV=production DATA_DIR=/data PORT=8080
+ENV NODE_ENV=production DATA_DIR=/data PORT=8080 MEDIA_DEFAULT_DIR=/media
 COPY --chown=root:root package.json CHANGELOG.md LICENSE ./
 COPY --chown=root:root src ./src
 COPY --chown=root:root docker/entrypoint.sh /usr/local/bin/subflow-entrypoint

@@ -5,7 +5,7 @@ import {newId} from '../crypto.mjs';
 import {parse} from '../subtitles.mjs';
 import {makeName, normalizeNaming} from '../naming.mjs';
 import {providerTypes} from '../providers.mjs';
-import {parseRoots, listDir, resolveSafe, readFileSafe, writeNoOverwrite, cleanRel, validTargetName} from './safe-fs.mjs';
+import {parseRoots, defaultRoots, listDir, resolveSafe, readFileSafe, writeNoOverwrite, cleanRel, validTargetName} from './safe-fs.mjs';
 import {probe, extract, ffmpegAvailable} from './ffmpeg.mjs';
 import {createScanner, decodeSubtitle, bestSource, trackFromRow, STATUSES} from './scanner.mjs';
 
@@ -40,7 +40,7 @@ export function estimate({chars, units, kind, engine, price}) {
 }
 
 export function createMedia(db, {env = process.env, settings, connections, usage, queue, config, log = console.log, probeFn = probe, extractFn = extract, ffmpegReady = ffmpegAvailable, profiles = null, onWritten = async () => {}, events = null}) {
-  const roots = parseRoots(env.MEDIA_ROOTS, log);
+  const roots = parseRoots(env.MEDIA_ROOTS || defaultRoots(env.MEDIA_DEFAULT_DIR), log);
   const maxSubBytes = 2 * 1024 * 1024;
   const scanner = createScanner(db, {roots, probe: probeFn, ffmpegReady, settings, maxFiles: Number(env.MEDIA_MAX_FILES) || 10000, maxSubBytes, log, onChange: id => events?.emit(null, 'scan', {id})});
 

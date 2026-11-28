@@ -40,7 +40,7 @@ mkdir -p data && sudo chown 1026:100 data    # wartości PUID:PGID z .env
 
 1. Repository URL: `https://github.com/gadziunet/subflow`, reference: `refs/heads/v2`, compose path: `docker-compose.yml`. Portainer zbuduje obraz z repozytorium.
 2. **Environment variables**: dodaj co najmniej `APP_SECRET` (64 znaki z `openssl rand -hex 32`), `ADMIN_PASSWORD`, opcjonalnie `MEDIA_ROOTS`, `PUID`, `PGID`, `ALLOW_PRIVATE_HOSTS`. Plik `docker-compose.yml` czyta `.env` (`env_file`); w Portainerze utwórz go opcją „Load variables from .env file” albo zamień `env_file` na sekcję `environment`.
-3. Foldery z filmami dopisz w edytorze stacka w `volumes`, np. `- /srv/media/seriale:/media/seriale`.
+3. Folder z filmami dopisz w edytorze stacka w `volumes`, np. `- /srv/multimedia:/media`.
 
 Obraz z rejestru zamiast budowania: w `docker-compose.yml` zamień sekcję `build` na `image: ghcr.io/gadziunet/subflow:v2` (tag publikowany przez CI z gałęzi `v2`; po wydaniu bety także `2.0.0-beta.1`).
 
@@ -49,7 +49,7 @@ Obraz z rejestru zamiast budowania: w `docker-compose.yml` zamień sekcję `buil
 1. Utwórz folder, np. `/volume1/docker/subflow`, i skopiuj do niego repozytorium (albo samo `docker-compose.yml`, `.env.example` z `image:` zamiast `build:`).
 2. Sprawdź UID/GID użytkownika, który ma dostęp do folderu z filmami (SSH: `id nazwa_uzytkownika`, zwykle np. `1026:100`). Wpisz je jako `PUID` i `PGID` w `.env`.
 3. Użyj folderu na dane zamiast nazwanego wolumenu: `- /volume1/docker/subflow/data:/data` i nadaj mu tego właściciela (`chown 1026:100`).
-4. Foldery z filmami: `- /volume1/video/seriale:/media/seriale`, w `.env` `MEDIA_ROOTS=Seriale=/media/seriale`.
+4. Folder z filmami: `- /volume1/video:/media` (widoczny jako „Multimedia”, bez `MEDIA_ROOTS`).
 5. **Container Manager → Projekt → Utwórz**, wskaż folder i `docker-compose.yml`.
 6. Dostęp z Internetu: **Panel sterowania → Portal logowania → Zaawansowane → Odwrotny serwer proxy**, HTTPS z certyfikatem, cel `http://localhost:8080`. W `.env`: `SECURE_COOKIE=true`, `TRUSTED_PROXY` = adres, z którego proxy łączy się z kontenerem (widoczny w logu przy logowaniu albo bramka sieci Dockera, np. `172.17.0.1`).
 
@@ -73,8 +73,8 @@ Folderu danych nie trzeba przygotowywać. Kontener startuje jako root tylko na c
 2. **Docker → Add Container → Template → SubFlow**. Uzupełnij:
    - `APP_SECRET` — wynik `openssl rand -hex 32` (nie zmieniaj po instalacji),
    - `ADMIN_PASSWORD` — min. 12 znaków,
-   - opcjonalnie **Folder z filmami**: cały udział, np. `/mnt/user/multimedia` (w kontenerze `/media`), oraz `MEDIA_ROOTS=Multimedia=/media`.
-     Inny udział dodasz przyciskiem *Add another Path* (np. `/mnt/user/anime` → `/anime`) i wpisem w `MEDIA_ROOTS` po przecinku: `Multimedia=/media,Anime=/anime`.
+   - opcjonalnie **Folder z filmami**: cały udział, np. `/mnt/user/multimedia`. Nic więcej nie trzeba — w zakładce **Foldery** będzie „Multimedia” z podfolderami.
+     Kilka osobnych udziałów: każdy dodaj przyciskiem *Add another Path* (np. `/mnt/user/anime` → `/anime`) i wpisz wszystkie w `MEDIA_ROOTS` (ustawienia zaawansowane): `Multimedia=/media,Anime=/anime`.
 3. **Apply**, potem *WebUI* z menu kontenera.
 
 Zapis napisów obok filmów wymaga prawa zapisu dla `99:100` — na udziałach Unraid jest to zwykle domyślne. Szablon nie był jeszcze testowany na prawdziwym Unraid.
@@ -83,7 +83,7 @@ Zapis napisów obok filmów wymaga prawa zapisu dla `99:100` — na udziałach U
 
 1. Zainstaluj wtyczkę **Docker Compose Manager** (Community Applications) albo użyj terminala.
 2. Skopiuj repozytorium, np. do `/mnt/user/appdata/subflow-src`.
-3. W `.env`: `PUID=99`, `PGID=100`, dane w `- /mnt/user/appdata/subflow:/data` (folder z właścicielem `99:100`), filmy np. `- /mnt/user/media/seriale:/media/seriale`.
+3. W `.env`: `PUID=99`, `PGID=100`, dane w `- /mnt/user/appdata/subflow:/data` (folder z właścicielem `99:100`), filmy np. `- /mnt/user/multimedia:/media`.
 4. Uruchom stack (`docker compose up -d --build`).
 
 ## Reverse proxy z HTTPS

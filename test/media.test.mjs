@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {detectLanguage, tokensInfo} from '../src/server/media/lang.mjs';
 import {matchSidecars, computeStatus, bestSource, decodeSubtitle, analyzeSidecar} from '../src/server/media/scanner.mjs';
 import {tracksFromProbe} from '../src/server/media/ffmpeg.mjs';
-import {parseRoots, cleanRel, resolveSafe, writeNoOverwrite, listDir} from '../src/server/media/safe-fs.mjs';
+import {parseRoots, defaultRoots, cleanRel, resolveSafe, writeNoOverwrite, listDir} from '../src/server/media/safe-fs.mjs';
 import {srt, cp1250} from './helpers/media-fixtures.mjs';
 
 const EN = 'Where are you going? I told you to wait for me here. I know, but I could not stay. They were looking for us. Do you think they will find the car before morning? Maybe. We have to go now, there is no time to talk.';
@@ -117,4 +117,19 @@ test('Zapis obok filmu: bez nadpisywania, plik tymczasowy sprzątnięty, brak za
   assert.equal((await writeNoOverwrite(r, 'show/.hidden.srt', 'x')).state, 'error');
   assert.equal((await writeNoOverwrite(r, 'show/Ep.pl.mkv', 'x')).state, 'error');
   assert.equal((await writeNoOverwrite(r, 'missing/Ep.pl.srt', 'x')).state, 'error');
+});
+
+test('Folder podpięty pod /media działa bez MEDIA_ROOTS; pusty folder i puste foldery systemowe są pomijane', async () => {
+  const {mkdtempSync, mkdirSync} = await import('node:fs');
+  const {tmpdir} = await import('node:os');
+  const {join: j} = await import('node:path');
+  const dir = mkdtempSync(j(tmpdir(), 'media-default-'));
+  assert.equal(defaultRoots(dir), '', 'empty folder: no media root');
+  for (const n of ['cdrom', 'floppy', 'usb']) mkdirSync(j(dir, n));
+  assert.equal(defaultRoots(dir), '', 'only Alpine mount points: no media root');
+  mkdirSync(j(dir, 'Seriale'));
+  assert.equal(defaultRoots(dir), `Multimedia=${dir}`);
+  assert.equal(parseRoots(defaultRoots(dir))[0].name, 'Multimedia');
+  assert.equal(defaultRoots(undefined), '');
+  assert.equal(defaultRoots('relative'), '');
 });

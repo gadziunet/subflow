@@ -1,4 +1,4 @@
-import {realpathSync, statSync} from 'node:fs';
+import {realpathSync, statSync, readdirSync} from 'node:fs';
 import {realpath, readdir, stat, open, link, unlink, copyFile, constants} from 'node:fs/promises';
 import {join, sep, isAbsolute, dirname, basename} from 'node:path';
 import {randomBytes, createHash} from 'node:crypto';
@@ -6,6 +6,19 @@ import {fail} from '../http.mjs';
 
 export const VIDEO_EXT = /\.(mkv|mp4|m4v)$/i;
 export const SUB_EXT = /\.(srt|ass|ssa|vtt)$/i;
+
+const IGNORED = new Set(['cdrom', 'floppy', 'usb', 'lost+found']);
+
+// Without MEDIA_ROOTS a folder mounted at MEDIA_DEFAULT_DIR (set to /media in the image) is shared as "Multimedia".
+// An empty folder is ignored, so a container without a media mount shows no folders.
+export function defaultRoots(dir) {
+  if (!dir || !isAbsolute(dir)) return '';
+  try {
+    return readdirSync(dir).some(n => !IGNORED.has(n)) ? `Multimedia=${dir}` : '';
+  } catch {
+    return '';
+  }
+}
 
 export function parseRoots(value, log = console.log) {
   const roots = [];
