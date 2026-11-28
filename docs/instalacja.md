@@ -38,11 +38,11 @@ mkdir -p data && sudo chown 1026:100 data    # wartości PUID:PGID z .env
 
 **Stacks → Add stack → Repository**:
 
-1. Repository URL: `https://github.com/gadziunet/subflow`, reference: `refs/heads/v2`, compose path: `docker-compose.yml`. Portainer zbuduje obraz z repozytorium (dla prywatnego repozytorium podaj token z prawem odczytu).
+1. Repository URL: `https://github.com/gadziunet/subflow`, reference: `refs/heads/v2`, compose path: `docker-compose.yml`. Portainer zbuduje obraz z repozytorium.
 2. **Environment variables**: dodaj co najmniej `APP_SECRET` (64 znaki z `openssl rand -hex 32`), `ADMIN_PASSWORD`, opcjonalnie `MEDIA_ROOTS`, `PUID`, `PGID`, `ALLOW_PRIVATE_HOSTS`. Plik `docker-compose.yml` czyta `.env` (`env_file`); w Portainerze utwórz go opcją „Load variables from .env file” albo zamień `env_file` na sekcję `environment`.
 3. Foldery z filmami dopisz w edytorze stacka w `volumes`, np. `- /srv/media/seriale:/media/seriale`.
 
-Obraz z rejestru zamiast budowania: w `docker-compose.yml` zamień sekcję `build` na `image: ghcr.io/gadziunet/subflow:v2` (tag publikowany przez CI z gałęzi `v2`; po wydaniu bety także `2.0.0-beta.1`). Dopóki repozytorium jest prywatne, rejestr wymaga logowania (Registries → GitHub, token z prawem `read:packages`).
+Obraz z rejestru zamiast budowania: w `docker-compose.yml` zamień sekcję `build` na `image: ghcr.io/gadziunet/subflow:v2` (tag publikowany przez CI z gałęzi `v2`; po wydaniu bety także `2.0.0-beta.1`).
 
 ## Synology (Container Manager)
 
@@ -68,7 +68,7 @@ Folderu danych nie trzeba przygotowywać. Kontener startuje jako root tylko na c
      https://raw.githubusercontent.com/gadziunet/subflow/v2/unraid/subflow.xml
    ```
 
-   Dopóki repozytorium jest prywatne, link nie zadziała — skopiuj plik ręcznie (np. przez udział `flash`: `config/plugins/dockerMan/templates-user/`). Wtedy obraz też jest prywatny: zaloguj się raz w terminalu `docker login ghcr.io` (token GitHub z uprawnieniem `read:packages`).
+   Możesz też skopiować plik ręcznie przez udział `flash` do `config/plugins/dockerMan/templates-user/`. Obraz jest publiczny, logowanie do rejestru nie jest potrzebne.
 
 2. **Docker → Add Container → Template → SubFlow**. Uzupełnij:
    - `APP_SECRET` — wynik `openssl rand -hex 32` (nie zmieniaj po instalacji),
