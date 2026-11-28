@@ -1,6 +1,7 @@
 # Stage 1: common base with FFmpeg/FFprobe (embedded subtitle detection and extraction).
 FROM node:24-alpine AS base
-RUN apk add --no-cache ffmpeg tini su-exec
+# Empty Alpine mount points (/media/cdrom, floppy, usb) removed so they never show up as media folders.
+RUN apk add --no-cache ffmpeg tini su-exec && rm -rf /media/cdrom /media/floppy /media/usb
 WORKDIR /app
 
 # Stage 2: tests run inside the same base image. Build with: docker build --target test .
