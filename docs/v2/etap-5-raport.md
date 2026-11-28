@@ -38,9 +38,11 @@ E2E w Chrome (Playwright, serwer dostawcy symulowany, bez kosztów):
 - Foldery: skan dwóch folderów z postępem przez SSE → filtr „Bez PL” → format ASS → dry run → zapis `*.pl.ass` obok filmów;
 - przełączenie na EN + ciemny motyw, widok mobilny 390 px bez poziomego przewijania; brak błędów w konsoli.
 
+Docker (GitHub Actions, przebieg dla commita `685f10f`): testy na Node 24, obraz `runtime` (AMD64) uruchomiony przez Docker Compose z plikiem `docker-compose.yml` z repozytorium — stan `healthy`, logowanie, zapis danych, restart kontenera i odczyt tych samych danych (trwałość wolumenu), proces nie działa jako root. Potem zbudowano i wypchnięto `ghcr.io/gadziunet/subflow:v2` dla `linux/amd64` i `linux/arm64`. Lokalnie obrazu nie dało się zbudować (rejestr Docker Hub zablokowany w środowisku roboczym).
+
 ## Czego nie sprawdzono (do testów właściciela po becie)
 
-- **Budowa obrazu Docker lokalnie** — w tym środowisku rejestr Docker Hub jest zablokowany, więc `Dockerfile` i test Compose sprawdzi dopiero GitHub Actions po wypchnięciu. Obraz ARM64 jest budowany przez QEMU, ale nie uruchamiany.
+- Obraz ARM64 jest budowany przez QEMU i publikowany, ale nie był uruchamiany.
 - Docker na prawdziwym serwerze, Portainer, Synology, Unraid, reverse proxy (Caddy/nginx z SSE).
 - Zapis na udziałach SMB/NFS.
 - Prawdziwe API (Scaleway i inne) oraz prawdziwe Emby — tylko serwery symulowane.
