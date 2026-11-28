@@ -3,8 +3,8 @@ services:
     build:
       context: .
       target: runtime
-    # Gotowy obraz zamiast budowania (README: Obraz Docker): image: ghcr.io/gadziunet/subflow:v2
-    # UID:GID procesu. Musi mieć prawo zapisu w /data i w folderach z filmami (README: Uprawnienia).
+    # Gotowy obraz zamiast budowania: usuń sekcję build i wpisz image: ghcr.io/gadziunet/subflow:v2
+    # UID:GID procesu. Musi mieć prawo zapisu w /data i w folderach z filmami (docs/instalacja.md).
     user: "${PUID:-1000}:${PGID:-1000}"
     restart: unless-stopped
     ports:
