@@ -8,6 +8,7 @@
 - Frontend i backend w czystym JavaScript (moduły ES), bez frameworka i bez kroku budowania. TypeScript, React i Tailwind ze specyfikacji nie są używane.
 - Klucze API i ustawienia dostawców w panelu ustawień (szyfrowane w bazie, zmiana bez restartu); zmienne env tylko jako wartości początkowe.
 - Wycofany pakiet Cloudron. Jedyna obsługiwana instalacja: Docker Compose.
+- Etap 5 obejmuje dodatkowo: limity budżetu w walucie, SSE, szablony nazw z konwersją formatów i napisami dwujęzycznymi, import/eksport słowników CSV. Plan: `docs/v2/etap-5-plan.md`.
 
 ## 1. Instrukcje dla Claude Code
 
