@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>SubFlow</Name>
+  <Repository>ghcr.io/gadziunet/subflow:v2</Repository>
+  <Registry>https://github.com/gadziunet/subflow/pkgs/container/subflow</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/gadziunet/subflow/issues</Support>
+  <Project>https://github.com/gadziunet/subflow</Project>
+  <Overview>Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę (Scaleway AI, OpenAI, Gemini, DeepL, Google, Ollama, LibreTranslate) z własnymi kluczami API. Skan folderów z filmami, statusy polskich napisów, zapis napisów obok filmu bez nadpisywania. Wersja testowa 2.0 beta.&#xD;
+&#xD;
+Przed pierwszym startem: utwórz folder danych i nadaj mu właściciela 99:100 (mkdir -p /mnt/user/appdata/subflow &amp;&amp; chown 99:100 /mnt/user/appdata/subflow), wpisz APP_SECRET (openssl rand -hex 32) i ADMIN_PASSWORD (min. 12 znaków). APP_SECRET nie zmieniaj po instalacji.</Overview>
+  <Category>MediaApp:Video Tools:Utilities</Category>
+  <WebUI>http://[IP]:[PORT:8080]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/gadziunet/subflow/v2/unraid/subflow.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/gadziunet/subflow/v2/unraid/subflow.png</Icon>
+  <ExtraParams>--user 99:100 --read-only --tmpfs /tmp:size=256m --cap-drop=ALL --security-opt=no-new-privileges:true --memory=512m --pids-limit=100</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires>Folder danych z właścicielem 99:100. Zapis napisów obok filmów wymaga, aby użytkownik 99:100 (nobody:users) miał prawo zapisu w folderze z filmami.</Requires>
+  <Config Name="Port WebUI" Target="8080" Default="8080" Mode="tcp" Description="Port panelu w kontenerze: 8080. Do Internetu wystawiaj tylko przez reverse proxy z HTTPS." Type="Port" Display="always" Required="true" Mask="false">8080</Config>
+  <Config Name="Dane" Target="/data" Default="/mnt/user/appdata/subflow" Mode="rw" Description="Baza SQLite, kopie zapasowe. Właściciel folderu: 99:100." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/subflow</Config>
+  <Config Name="Folder z filmami" Target="/media/seriale" Default="" Mode="rw" Description="Opcjonalnie. Folder widoczny w zakładce Foldery. Ustaw też MEDIA_ROOTS, np. Seriale=/media/seriale. Bez prawa zapisu skanowanie działa, a wynik pobierzesz z historii." Type="Path" Display="always" Required="false" Mask="false"/>
+  <Config Name="APP_SECRET" Target="APP_SECRET" Default="" Mode="" Description="Wymagane. Losowy sekret, min. 32 znaki (openssl rand -hex 32). Szyfruje klucze API — nie zmieniaj po instalacji." Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="ADMIN_USER" Target="ADMIN_USER" Default="admin" Mode="" Description="Login właściciela tworzony przy pierwszym starcie." Type="Variable" Display="always" Required="false" Mask="false">admin</Config>
+  <Config Name="ADMIN_PASSWORD" Target="ADMIN_PASSWORD" Default="" Mode="" Description="Hasło właściciela (min. 12 znaków), potrzebne tylko przy pierwszym starcie. Później zmiana w Ustawienia → Bezpieczeństwo." Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="MEDIA_ROOTS" Target="MEDIA_ROOTS" Default="" Mode="" Description="Foldery z filmami: Nazwa=ścieżka w kontenerze, oddzielone przecinkami, np. Seriale=/media/seriale. Puste = zakładka Foldery wyłączona." Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="ALLOW_PRIVATE_HOSTS" Target="ALLOW_PRIVATE_HOSTS" Default="" Mode="" Description="Lokalne usługi w sieci domowej (Ollama, LibreTranslate, Emby), np. 192.168.1.20. Bez wpisu adresy prywatne i zwykłe http są blokowane." Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="SECURE_COOKIE" Target="SECURE_COOKIE" Default="false" Mode="" Description="true, gdy panel działa za reverse proxy z HTTPS." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+  <Config Name="TRUSTED_PROXY" Target="TRUSTED_PROXY" Default="" Mode="" Description="Adres IP reverse proxy widziany przez kontener (np. 172.17.0.1). Tylko od niego przyjmowany jest X-Forwarded-For." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="MAX_FILES" Target="MAX_FILES" Default="50" Mode="" Description="Maksymalna liczba plików w jednym zadaniu (1-100)." Type="Variable" Display="advanced" Required="false" Mask="false">50</Config>
+  <Config Name="MEDIA_MAX_FILES" Target="MEDIA_MAX_FILES" Default="10000" Mode="" Description="Limit plików przy jednym skanowaniu folderów." Type="Variable" Display="advanced" Required="false" Mask="false">10000</Config>
+  <Config Name="SCALEWAY_API_KEY" Target="SCALEWAY_API_KEY" Default="" Mode="" Description="Opcjonalnie. Wczytywany tylko przy pierwszym starcie; później klucze zmieniasz w panelu (Ustawienia → Dostawcy)." Type="Variable" Display="advanced" Required="false" Mask="true"/>
+  <Config Name="SCALEWAY_MODEL" Target="SCALEWAY_MODEL" Default="" Mode="" Description="Opcjonalnie. Model Scaleway dla połączenia tworzonego przy pierwszym starcie." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+</Container>

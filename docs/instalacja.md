@@ -55,7 +55,36 @@ Obraz z rejestru zamiast budowania: w `docker-compose.yml` zamień sekcję `buil
 
 ## Unraid
 
-Unraid domyślnie używa `99:100` (nobody:users) dla udziałów.
+### Szablon (zalecane)
+
+W repozytorium jest szablon `unraid/subflow.xml` z obrazem `ghcr.io/gadziunet/subflow:v2`, użytkownikiem `99:100` (nobody:users) i tymi samymi zabezpieczeniami co w compose (system plików tylko do odczytu, `cap-drop=ALL`, `no-new-privileges`, limity pamięci i procesów).
+
+1. Terminal Unraid — folder danych z właściwym właścicielem (bez tego aplikacja nie zapisze bazy):
+
+   ```sh
+   mkdir -p /mnt/user/appdata/subflow
+   chown 99:100 /mnt/user/appdata/subflow
+   ```
+
+2. Pobierz szablon do folderu szablonów użytkownika:
+
+   ```sh
+   wget -O /boot/config/plugins/dockerMan/templates-user/my-SubFlow.xml \
+     https://raw.githubusercontent.com/gadziunet/subflow/v2/unraid/subflow.xml
+   ```
+
+   Dopóki repozytorium jest prywatne, link nie zadziała — skopiuj plik ręcznie (np. przez udział `flash`: `config/plugins/dockerMan/templates-user/`). Wtedy obraz też jest prywatny: zaloguj się raz w terminalu `docker login ghcr.io` (token GitHub z uprawnieniem `read:packages`).
+
+3. **Docker → Add Container → Template → SubFlow**. Uzupełnij:
+   - `APP_SECRET` — wynik `openssl rand -hex 32` (nie zmieniaj po instalacji),
+   - `ADMIN_PASSWORD` — min. 12 znaków,
+   - opcjonalnie **Folder z filmami**, np. `/mnt/user/media/seriale` → `/media/seriale`, oraz `MEDIA_ROOTS=Seriale=/media/seriale`.
+     Kolejne foldery dodasz przyciskiem *Add another Path* i wpisem w `MEDIA_ROOTS` po przecinku.
+4. **Apply**, potem *WebUI* z menu kontenera.
+
+Zapis napisów obok filmów wymaga prawa zapisu dla `99:100` — na udziałach Unraid jest to zwykle domyślne. Szablon nie był jeszcze testowany na prawdziwym Unraid.
+
+### Docker Compose
 
 1. Zainstaluj wtyczkę **Docker Compose Manager** (Community Applications) albo użyj terminala.
 2. Skopiuj repozytorium, np. do `/mnt/user/appdata/subflow-src`.

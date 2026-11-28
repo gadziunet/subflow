@@ -45,7 +45,7 @@ Aplikacja działa pod `http://127.0.0.1:8080`. Zaloguj się jako `admin` (lub `A
 - Nie zmieniaj `APP_SECRET` po instalacji — zapisane klucze API przestaną się odszyfrowywać.
 - Dostęp z sieci lokalnej: `BIND_ADDRESS=0.0.0.0` i ogranicz dostęp firewallem.
 - Lokalna Ollama, LibreTranslate albo Emby w sieci domowej: dopisz host do `ALLOW_PRIVATE_HOSTS` (np. `ALLOW_PRIVATE_HOSTS=192.168.1.20`). Bez tego takie adresy są blokowane.
-- Instrukcje dla Portainera, Synology, Unraid i przykłady reverse proxy: [`docs/instalacja.md`](docs/instalacja.md).
+- Unraid: gotowy szablon `unraid/subflow.xml`. Instrukcje dla Portainera, Synology, Unraid i przykłady reverse proxy: [`docs/instalacja.md`](docs/instalacja.md).
 
 ### Za reverse proxy z HTTPS
 
