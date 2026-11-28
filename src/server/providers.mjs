@@ -1,3 +1,4 @@
+import {request as netRequest, NetError} from './net.mjs';
 const env = process.env;
 
 export const DEFAULT_PROMPT = 'Jesteś profesjonalnym tłumaczem napisów filmowych. Tłumacz z wybranego języka źródłowego na docelowy. ' +
@@ -142,19 +143,20 @@ const MAX_RESPONSE = 5 * 1024 * 1024;
 async function request(url, {method = 'GET', headers = {}, body, timeout = 60} = {}) {
   let response;
   try {
-    response = await fetch(url, {
+    response = await netRequest(url, {
       method,
       headers: body === undefined ? headers : {'Content-Type': 'application/json', ...headers},
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(timeout * 1000),
-      redirect: 'error',
+      timeout: timeout * 1000,
+      maxBytes: MAX_RESPONSE,
     });
   } catch (e) {
-    if (e.name === 'TimeoutError') throw new ProviderError('timeout', 'Provider timeout');
-    throw new ProviderError('network', 'Provider unreachable: ' + (e.cause?.code || e.message));
+    if (e.name === 'TimeoutError' || e.code === 'timeout') throw new ProviderError('timeout', 'Provider timeout');
+    if (e instanceof NetError && e.code === 'too_large') throw new ProviderError('invalid', 'Provider response too large');
+    if (e instanceof NetError && e.code !== 'timeout') throw new ProviderError('request', e.message);
+    throw new ProviderError('network', 'Provider unreachable: ' + (e.code || e.message));
   }
   const text = await response.text();
-  if (text.length > MAX_RESPONSE) throw new ProviderError('invalid', 'Provider response too large', response.status);
   let data = null;
   try {
     data = text ? JSON.parse(text) : null;

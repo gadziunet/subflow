@@ -1,3 +1,4 @@
+import {checkUrl} from './net.mjs';
 import {newId} from './crypto.mjs';
 import {fail} from './http.mjs';
 import {providerTypes, envConnections, validateOptions} from './providers.mjs';
@@ -36,6 +37,11 @@ export function createConnections(db, sealer, settings) {
       throw fail(400, 'Invalid base URL');
     }
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw fail(400, 'Invalid base URL');
+    try {
+      checkUrl(c.baseUrl);
+    } catch (e) {
+      throw fail(400, e.message);
+    }
     if (type.kind === 'llm' && (typeof c.model !== 'string' || !c.model.trim() || c.model.length > 200)) throw fail(400, 'Model is required');
     if (typeof c.model === 'string' && c.model.length > 200) throw fail(400, 'Invalid model');
     if (type.keyRequired && !c.hasKey) throw fail(400, 'API key is required');

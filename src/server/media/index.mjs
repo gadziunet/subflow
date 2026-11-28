@@ -2,7 +2,8 @@ import {join, extname, basename} from 'node:path';
 import {stat} from 'node:fs/promises';
 import {fail} from '../http.mjs';
 import {newId} from '../crypto.mjs';
-import {parse, outputName} from '../subtitles.mjs';
+import {parse} from '../subtitles.mjs';
+import {makeName, normalizeNaming} from '../naming.mjs';
 import {providerTypes} from '../providers.mjs';
 import {parseRoots, listDir, resolveSafe, readFileSafe, writeNoOverwrite, cleanRel, validTargetName} from './safe-fs.mjs';
 import {probe, extract, ffmpegAvailable} from './ffmpeg.mjs';
@@ -38,10 +39,10 @@ export function estimate({chars, units, kind, engine, price}) {
   return {...range, cost, currency: cost ? price.currency : null};
 }
 
-export function createMedia(db, {env = process.env, settings, connections, usage, queue, config, log = console.log, probeFn = probe, extractFn = extract, ffmpegReady = ffmpegAvailable, profiles = null, onWritten = async () => {}}) {
+export function createMedia(db, {env = process.env, settings, connections, usage, queue, config, log = console.log, probeFn = probe, extractFn = extract, ffmpegReady = ffmpegAvailable, profiles = null, onWritten = async () => {}, events = null}) {
   const roots = parseRoots(env.MEDIA_ROOTS, log);
   const maxSubBytes = 2 * 1024 * 1024;
-  const scanner = createScanner(db, {roots, probe: probeFn, ffmpegReady, settings, maxFiles: Number(env.MEDIA_MAX_FILES) || 10000, maxSubBytes, log});
+  const scanner = createScanner(db, {roots, probe: probeFn, ffmpegReady, settings, maxFiles: Number(env.MEDIA_MAX_FILES) || 10000, maxSubBytes, log, onChange: id => events?.emit(null, 'scan', {id})});
 
   const root = id => scanner.root(id);
 
@@ -142,7 +143,7 @@ export function createMedia(db, {env = process.env, settings, connections, usage
         throw fail(400, 'Unknown profile');
       }
       b = {...b, connectionId: profile.connectionId, target: b.target || profile.target, suffix: typeof b.suffix === 'string' && b.suffix ? b.suffix : profile.suffix,
-        glossaryId: b.glossaryId ?? profile.glossaryId};
+        glossaryId: b.glossaryId ?? profile.glossaryId, naming: b.naming ?? profile.naming};
     }
     let conn;
     try {
@@ -154,10 +155,12 @@ export function createMedia(db, {env = process.env, settings, connections, usage
     const target = typeof b.target === 'string' && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(b.target) ? b.target : 'pl';
     const source = typeof b.source === 'string' && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(b.source) ? b.source : 'en';
     const suffix = typeof b.suffix === 'string' ? b.suffix : '.' + target;
+    let naming;
     try {
-      outputName('a.srt', suffix);
-    } catch {
-      throw fail(400, 'Invalid suffix');
+      naming = normalizeNaming(b.naming);
+      makeName({file: 'a.srt', suffix, template: naming.template, format: naming.format, lang: target, source, engine: conn.type});
+    } catch (e) {
+      throw fail(400, e.message === 'Invalid output name' ? 'Invalid suffix' : e.message);
     }
     if (!Array.isArray(b.items) || !b.items.length || b.items.length > config.maxFiles) throw fail(400, `1-${config.maxFiles} files`);
 
@@ -193,7 +196,13 @@ export function createMedia(db, {env = process.env, settings, connections, usage
         continue;
       }
       const base = name.slice(0, -extname(name).length);
-      const output = base + suffix + '.' + src.ext;
+      let output;
+      try {
+        output = makeName({file: base + '.' + src.ext, suffix, template: naming.template, format: naming.format, lang: target, source: track.lang || source, engine: conn.type});
+      } catch {
+        skip('invalid_name');
+        continue;
+      }
       const targetRel = (item.dir ? item.dir + '/' : '') + output;
       if (!validTargetName(output)) { skip('invalid_name'); continue; }
       if (outputs.has(targetRel.toLowerCase())) { skip('duplicate'); continue; }
@@ -226,11 +235,11 @@ export function createMedia(db, {env = process.env, settings, connections, usage
     const limits = usage.stats(uid);
     const id = newId();
     const data = {connectionId: conn.id, profileId: profile?.id || null, glossaryId: typeof b.glossaryId === 'string' ? b.glossaryId : null,
-      source: entries.length ? planSource : source, target, suffix, entries, skipped, estimate: est};
+      source: entries.length ? planSource : source, target, suffix, naming, entries, skipped, estimate: est};
     db.prepare('DELETE FROM media_plans WHERE created<?').run(Date.now() - PLAN_TTL);
     db.prepare('INSERT INTO media_plans(id, uid, created, data) VALUES(?,?,?,?)').run(id, uid, Date.now(), JSON.stringify(data));
     return {
-      id, provider: {name: conn.name, type: conn.type, model: profile?.model || conn.model}, profile: profile ? profile.name : null, source: data.source, target, suffix,
+      id, provider: {name: conn.name, type: conn.type, model: profile?.model || conn.model}, profile: profile ? profile.name : null, source: data.source, target, suffix, naming,
       files: entries.length, chars: totalChars, units: totalUnits, estimate: est,
       dailyLimit: {...limits, fits: limits.today + limits.pending + totalChars <= limits.limit},
       entries: entries.map(({text, ...rest}) => rest),
@@ -255,7 +264,7 @@ export function createMedia(db, {env = process.env, settings, connections, usage
     }
     if (!ready.length) throw fail(409, 'Nothing to translate');
     const job = queue.createJob(uid, {
-      connectionId: data.connectionId, profileId: data.profileId, glossaryId: data.glossaryId, source: data.source, target: data.target, suffix: data.suffix,
+      connectionId: data.connectionId, profileId: data.profileId, glossaryId: data.glossaryId, source: data.source, target: data.target, suffix: data.suffix, naming: data.naming,
       files: ready.map(e => ({name: e.sourceName, text: e.text, output: e.output, media: {itemId: e.itemId, rootId: e.rootId, targetRel: e.targetRel}})),
     }, {maxBytes: maxSubBytes});
     db.prepare('DELETE FROM media_plans WHERE id=?').run(planId);

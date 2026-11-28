@@ -9,6 +9,9 @@ import {createMemory} from '../src/server/memory.mjs';
 import {createEmby} from '../src/server/emby.mjs';
 import {createSealer} from '../src/server/crypto.mjs';
 
+// Mock servers run on loopback; real installs list local hosts explicitly.
+process.env.ALLOW_PRIVATE_HOSTS = '127.0.0.1,localhost,emby.example.com';
+
 function db() {
   const d = new DatabaseSync(':memory:');
   migrate(d, '/tmp', () => {});

@@ -235,4 +235,16 @@ export const migrations = [
       `);
     },
   },
+  {
+    version: 6,
+    name: 'SubFlow 2.0 beta: naming in profiles, budget pause reason, estimated costs',
+    up(db) {
+      db.exec(`
+        ALTER TABLE translation_profiles ADD COLUMN naming TEXT;
+        ALTER TABLE jobs ADD COLUMN pause_reason TEXT;
+        ALTER TABLE usage_events ADD COLUMN cost_estimated INTEGER NOT NULL DEFAULT 0;
+        CREATE INDEX IF NOT EXISTS idx_usage_events_job ON usage_events(job);
+      `);
+    },
+  },
 ];

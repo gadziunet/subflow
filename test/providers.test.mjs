@@ -4,6 +4,9 @@ import http from 'node:http';
 import {once} from 'node:events';
 import {translateBatch, validateOptions, testConnection, ProviderError} from '../src/server/providers.mjs';
 
+// Mock servers run on loopback; real installs list local hosts explicitly.
+process.env.ALLOW_PRIVATE_HOSTS = '127.0.0.1,localhost,emby.example.com';
+
 async function mock(handler) {
   const seen = [];
   const server = http.createServer(async (req, res) => {

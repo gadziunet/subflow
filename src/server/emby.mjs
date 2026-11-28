@@ -1,9 +1,12 @@
+import {request as netRequest, checkUrl} from './net.mjs';
 import {posix} from 'node:path';
 import {fail} from './http.mjs';
 
 const KEY = 'emby_config';
 
-export function createEmby({settings, sealer, roots = () => [], log = console.log, fetchImpl = fetch}) {
+const guardedFetch = (url, {method, headers, body}) => netRequest(url, {method, headers, body, timeout: 15000, maxBytes: 2 * 1024 * 1024});
+
+export function createEmby({settings, sealer, roots = () => [], log = console.log, fetchImpl = guardedFetch}) {
   let last = null;
 
   function raw() {
@@ -35,6 +38,11 @@ export function createEmby({settings, sealer, roots = () => [], log = console.lo
           throw fail(400, 'Invalid Emby URL');
         }
         if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) throw fail(400, 'Invalid Emby URL');
+        try {
+          checkUrl(url);
+        } catch (e) {
+          throw fail(400, e.message);
+        }
       }
       next.url = url;
     }
@@ -80,6 +88,7 @@ export function createEmby({settings, sealer, roots = () => [], log = console.lo
         redirect: 'error',
       });
     } catch (e) {
+      if (e.code === 'blocked' || e.code === 'url' || e.code === 'redirect') return {ok: false, code: 'request', message: e.message};
       return {ok: false, code: e.name === 'TimeoutError' ? 'timeout' : 'network', message: 'Emby unreachable'};
     }
     const text = await res.text().catch(() => '');

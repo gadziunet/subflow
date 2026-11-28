@@ -7,6 +7,9 @@ import {join} from 'node:path';
 import http from 'node:http';
 import {once} from 'node:events';
 
+// Mock servers run on loopback; real installs list local hosts explicitly.
+process.env.ALLOW_PRIVATE_HOSTS = '127.0.0.1,localhost,emby.example.com';
+
 async function listen(server) {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');

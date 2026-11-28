@@ -9,6 +9,9 @@ import http from 'node:http';
 import {once} from 'node:events';
 import {hasFfmpeg, makeLibrary} from './helpers/media-fixtures.mjs';
 
+// Mock servers run on loopback; real installs list local hosts explicitly.
+process.env.ALLOW_PRIVATE_HOSTS = '127.0.0.1,localhost,emby.example.com';
+
 const PASSWORD = 'owner-password-123';
 
 async function listen(server) {

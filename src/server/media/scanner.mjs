@@ -98,7 +98,7 @@ export function bestSource(tracks) {
   return candidates[0] || null;
 }
 
-export function createScanner(db, {roots, probe, ffmpegReady, settings, maxFiles = 10000, maxSubBytes = 2 * 1024 * 1024, log = console.log}) {
+export function createScanner(db, {roots, probe, ffmpegReady, settings, maxFiles = 10000, maxSubBytes = 2 * 1024 * 1024, log = console.log, onChange = () => {}}) {
   let current = null;
 
   function root(id) {
@@ -207,12 +207,14 @@ export function createScanner(db, {roots, probe, ffmpegReady, settings, maxFiles
         }
       }
       db.prepare('UPDATE scan_runs SET total=? WHERE id=?').run(work.length, scanId);
+      onChange(scanId);
       const seen = new Set();
       for (const w of work) {
         const analysis = await analyzeItem(r, w.video, w.sidecars, useProbe);
         saveItem(r, w.video, w.dirRel, analysis, scanId);
         seen.add(w.video.rel);
         db.prepare('UPDATE scan_runs SET done=done+1 WHERE id=?').run(scanId);
+        onChange(scanId);
       }
       for (const [dirRel, entry] of dirs) {
         if (entry.onlyVideos) continue;
@@ -220,8 +222,10 @@ export function createScanner(db, {roots, probe, ffmpegReady, settings, maxFiles
         for (const item of stale) db.prepare('DELETE FROM media_items WHERE id=?').run(item.id);
       }
       db.prepare("UPDATE scan_runs SET state='completed', finished=?, warnings=? WHERE id=?").run(Date.now(), JSON.stringify(warnings), scanId);
+      onChange(scanId);
     } catch (e) {
       db.prepare("UPDATE scan_runs SET state='failed', finished=?, error=?, warnings=? WHERE id=?").run(Date.now(), String(e.message).slice(0, 200), JSON.stringify(warnings), scanId);
+      onChange(scanId);
     }
   }
 

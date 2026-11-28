@@ -19,16 +19,19 @@ export function createUsage(db, settings) {
     return (u.input * price.input + u.output * price.output) / 1e6;
   }
 
-  function record({uid, job = null, provider, model = null, kind = 'translate', ok = true, chars = 0, usage = {}}) {
+  function record({uid, job = null, provider, model = null, kind = 'translate', ok = true, chars = 0, usage = {}, estimate = null}) {
     const u = usage || {};
     const price = priceFor(provider, model);
     const billable = {...u, chars: u.chars ?? chars};
-    const cost = costOf(price, billable);
-    db.prepare(`INSERT INTO usage_events(created, day, uid, job, provider, model, chars, input_tokens, output_tokens, reasoning_tokens, cached_tokens, cost, currency, ok, kind, source)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'app')`).run(
+    let cost = costOf(price, billable);
+    // No usage reported by the provider: keep the reserved maximum as an estimate, so the budget still counts the call.
+    const estimated = cost === null && estimate !== null && price ? 1 : 0;
+    if (estimated) cost = estimate;
+    db.prepare(`INSERT INTO usage_events(created, day, uid, job, provider, model, chars, input_tokens, output_tokens, reasoning_tokens, cached_tokens, cost, currency, ok, kind, source, cost_estimated)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'app',?)`).run(
       Date.now(), today(), uid, job, provider, model, chars,
       u.input ?? null, u.output ?? null, u.reasoning ?? null, u.cached ?? null,
-      cost, cost === null ? null : price.currency, ok ? 1 : 0, kind);
+      cost, cost === null ? null : price.currency, ok ? 1 : 0, kind, estimated);
   }
 
   function pendingChars(uid) {
@@ -60,7 +63,7 @@ export function createUsage(db, settings) {
       SELECT provider, model,
         count(*) AS calls, sum(1-ok) AS failed, sum(chars) AS chars,
         sum(input_tokens) AS input, sum(output_tokens) AS output, sum(reasoning_tokens) AS reasoning, sum(cached_tokens) AS cached,
-        sum(final_cost) AS cost, max(final_currency) AS currency, sum(CASE WHEN final_cost IS NULL THEN 1 ELSE 0 END) AS unpriced
+        sum(final_cost) AS cost, max(final_currency) AS currency, sum(CASE WHEN final_cost IS NULL THEN 1 ELSE 0 END) AS unpriced, sum(cost_estimated) AS estimated
       FROM costed GROUP BY provider, model ORDER BY provider, model`).all(uid, key);
     return rows.map(r => ({
       ...r,

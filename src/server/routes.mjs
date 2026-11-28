@@ -2,8 +2,10 @@ import {readFileSync} from 'node:fs';
 import {Router, readJson, fail} from './http.mjs';
 import {parse, checkTranslation, rebuild} from './subtitles.mjs';
 import {providerTypes, testConnection, translateBatch, ProviderError, PARAMS, DEFAULT_PROMPT} from './providers.mjs';
+import {makeName, normalizeNaming} from './naming.mjs';
+import {schemaVersion} from './db.mjs';
 
-export function createRoutes({config, auth, settings, connections, queue, archive, usage, media, glossaries, profiles, memory, editor, emby}) {
+export function createRoutes({db, config, auth, settings, connections, queue, archive, usage, media, glossaries, profiles, memory, editor, emby, budget, events, backup, diagnostics = async () => ({})}) {
   const r = new Router();
   const open = {public: true};
 
@@ -158,6 +160,87 @@ export function createRoutes({config, auth, settings, connections, queue, archiv
   r.add('POST', '/api/emby/refresh', async ({req}) => {
     const b = await readJson(req, 16384);
     return emby.refresh(b.root, Array.isArray(b.paths) ? b.paths.filter(p => typeof p === 'string').slice(0, 200) : []);
+  });
+
+  r.add('GET', '/api/events', ({req, res, session}) => {
+    events.subscribe(session.id, res);
+    return new Promise(resolve => req.on('close', resolve));
+  });
+
+  r.add('POST', '/api/naming/preview', async ({req}) => {
+    const b = await readJson(req, 65536);
+    let naming;
+    try {
+      naming = normalizeNaming(b.naming);
+    } catch (e) {
+      return {ok: false, error: e.message, names: []};
+    }
+    const files = Array.isArray(b.files) ? b.files.filter(f => typeof f === 'string').slice(0, 200) : [];
+    const seen = new Map();
+    const names = files.map(file => {
+      try {
+        const name = makeName({file, suffix: typeof b.suffix === 'string' ? b.suffix : '', template: naming.template, format: naming.format,
+          lang: b.target || 'pl', source: b.source || 'en', engine: typeof b.engine === 'string' ? b.engine : ''});
+        const key = name.toLowerCase();
+        seen.set(key, (seen.get(key) || 0) + 1);
+        return {file, name};
+      } catch (e) {
+        return {file, error: e.message};
+      }
+    }).map(x => (x.name && seen.get(x.name.toLowerCase()) > 1 ? {...x, error: 'Duplicate output name'} : x));
+    const lossy = naming.format !== 'keep' && files.some(f => /\.(ass|ssa)$/i.test(f) && naming.format !== 'ass');
+    return {ok: names.every(n => !n.error), names, lossy, naming};
+  });
+
+  r.add('GET', '/api/budget', ({session}) => budget.status(session.id));
+
+  r.add('GET', '/api/overview', async ({session}) => {
+    const jobs = queue.list(session.id);
+    const files = jobs.flatMap(j => j.files.map(f => ({...f, paused: j.paused})));
+    const count = state => files.filter(f => f.state === state).length;
+    const day = usage.summary(session.id, 'day');
+    return {
+      jobs: {total: jobs.length, active: jobs.filter(j => j.files.some(f => ['queued', 'running'].includes(f.state))).length,
+        paused: jobs.filter(j => j.paused && j.files.some(f => f.state === 'queued')).length},
+      files: {queued: count('queued'), running: count('running'), completed: count('completed'), failed: count('failed'), cancelled: count('cancelled')},
+      usage: {limits: usage.stats(session.id), calls: day.reduce((n, r) => n + r.calls, 0), cost: day.reduce((n, r) => n + (r.cost || 0), 0),
+        currency: day.find(r => r.currency)?.currency || null, unpriced: day.reduce((n, r) => n + (r.unpriced || 0), 0)},
+      budget: budget.status(session.id),
+      media: media.roots(),
+      recent: jobs.slice(0, 5).map(j => ({id: j.id, created: j.created, profile: j.settings.profileName, provider: j.settings.providerName,
+        files: j.files.length, completed: j.files.filter(f => f.state === 'completed').length, failed: j.files.filter(f => f.state === 'failed').length, paused: j.paused, pauseReason: j.pauseReason})),
+      diagnostics: {version: config.version, node: process.version, schema: schemaVersion(db), sse: events.size(), ...(await diagnostics())},
+    };
+  });
+
+  r.add('GET', '/api/glossaries/:id/csv', ({res, params}) => {
+    const {name, text} = glossaries.exportCsv(params.id);
+    const file = (name.replace(/[^\p{L}\p{N} ._-]+/gu, '').trim() || 'glossary') + '.csv';
+    res.writeHead(200, {'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="glossary.csv"; filename*=UTF-8''${encodeURIComponent(file)}`});
+    res.end('\uFEFF' + text);
+  });
+  r.add('POST', '/api/glossaries/:id/csv', async ({req, params}) => {
+    const b = await readJson(req, 600 * 1024);
+    return glossaries.importCsv(params.id, b.text, {replace: b.replace === true});
+  });
+
+  r.add('GET', '/api/backup', () => backup.list());
+  r.add('POST', '/api/backup', ({res}) => {
+    res.statusCode = 201;
+    return backup.create();
+  });
+  r.add('GET', '/api/backup/file', ({req, res}) => {
+    const f = backup.open(new URL(req.url, 'http://x').searchParams.get('name'));
+    res.writeHead(200, {'Content-Type': 'application/vnd.sqlite3', 'Content-Length': f.size, 'Content-Disposition': `attachment; filename="${f.name}"`});
+    return new Promise((resolve, reject) => f.stream().on('error', reject).on('end', resolve).pipe(res));
+  });
+  r.add('POST', '/api/backup/config/export', async ({req}) => {
+    const b = await readJson(req, 4096);
+    return backup.exportConfig({includeSecrets: b.includeSecrets === true, passphrase: b.passphrase});
+  });
+  r.add('POST', '/api/backup/config/import', async ({req}) => {
+    const b = await readJson(req, 5 * 1024 * 1024);
+    return backup.importConfig(b.config, {passphrase: b.passphrase});
   });
 
   r.add('GET', '/api/archive', () => archive.list());

@@ -1,6 +1,7 @@
 import {newId} from './crypto.mjs';
 import {fail} from './http.mjs';
 import {transaction} from './db.mjs';
+import {parseCsv, toCsv, unsafePrefix} from './csv.mjs';
 
 const KINDS = ['character', 'term'];
 const GENDERS = ['', 'm', 'f', 'n', 'x'];
@@ -111,5 +112,62 @@ export function createGlossaries(db) {
     return {id: g.id, name: g.name, notes: g.notes, entries: g.entries.map(({id: _, ...rest}) => rest)};
   }
 
-  return {list, get, create, update, remove, addEntry, updateEntry, removeEntry, snapshot};
+  const COLUMNS = ['kind', 'term', 'translation', 'gender', 'notes'];
+  const ALIASES = {rodzaj: 'kind', typ: 'kind', termin: 'term', 'oryginał': 'term', 'tłumaczenie': 'translation', 'płeć': 'gender', uwagi: 'notes'};
+
+  function exportCsv(id) {
+    const g = get(id);
+    return {name: g.name, text: toCsv([COLUMNS, ...g.entries.map(e => COLUMNS.map(c => e[c]))])};
+  }
+
+  function importCsv(id, text, {replace = false} = {}) {
+    row(id);
+    if (typeof text !== 'string' || !text.trim() || text.length > 512 * 1024) throw fail(400, 'Invalid CSV');
+    let rows;
+    try {
+      rows = parseCsv(text).rows;
+    } catch (e) {
+      throw fail(400, e.message);
+    }
+    const header = (rows.shift() || []).map(h => h.trim().toLowerCase()).map(h => ALIASES[h] || h);
+    if (!header.includes('term')) throw fail(400, 'CSV header must contain a "term" column');
+    const unknown = header.filter(h => h && !COLUMNS.includes(h));
+    if (unknown.length) throw fail(400, 'Unknown CSV columns: ' + unknown.join(', '));
+    const errors = [];
+    const parsed = [];
+    rows.forEach((cells, i) => {
+      const input = Object.fromEntries(header.map((h, k) => [h, unsafePrefix((cells[k] ?? '').trim())]));
+      if (input.kind) input.kind = {postać: 'character', postac: 'character', termin: 'term'}[input.kind.toLowerCase()] || input.kind.toLowerCase();
+      if (input.gender) input.gender = input.gender.toLowerCase();
+      try {
+        parsed.push(cleanEntry(input));
+      } catch (e) {
+        errors.push({line: i + 2, error: e.message});
+      }
+    });
+    if (errors.length) throw Object.assign(fail(400, `CSV has ${errors.length} invalid rows (first: line ${errors[0].line}, ${errors[0].error})`), {errors: errors.slice(0, 20)});
+    return transaction(db, () => {
+      if (replace) db.prepare('DELETE FROM glossary_entries WHERE glossary_id=?').run(id);
+      let added = 0;
+      let updated = 0;
+      const find = db.prepare('SELECT id, translation, gender, notes FROM glossary_entries WHERE glossary_id=? AND kind=? AND lower(term)=lower(?)');
+      for (const e of parsed) {
+        const existing = find.get(id, e.kind, e.term);
+        if (existing) {
+          const keep = c => (header.includes(c) ? e[c] : existing[c]);
+          db.prepare('UPDATE glossary_entries SET translation=?, gender=?, notes=? WHERE id=?').run(keep('translation'), keep('gender'), keep('notes'), existing.id);
+          updated++;
+        } else {
+          db.prepare('INSERT INTO glossary_entries(id, glossary_id, kind, term, translation, gender, notes, created) VALUES(?,?,?,?,?,?,?,?)')
+            .run(newId(), id, e.kind, e.term, e.translation, e.gender, e.notes, Date.now());
+          added++;
+        }
+      }
+      if (db.prepare('SELECT count(*) AS n FROM glossary_entries WHERE glossary_id=?').get(id).n > MAX_ENTRIES) throw fail(400, `Glossary is full (max ${MAX_ENTRIES})`);
+      db.prepare('UPDATE glossaries SET updated=? WHERE id=?').run(Date.now(), id);
+      return {added, updated, glossary: get(id)};
+    });
+  }
+
+  return {list, get, create, update, remove, addEntry, updateEntry, removeEntry, snapshot, exportCsv, importCsv};
 }

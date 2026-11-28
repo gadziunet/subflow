@@ -14,6 +14,10 @@ import {createProfiles} from './profiles.mjs';
 import {createMemory} from './memory.mjs';
 import {createEditor} from './editor.mjs';
 import {createEmby} from './emby.mjs';
+import {createBudget} from './budget.mjs';
+import {createEvents} from './events.mjs';
+import {createBackup} from './backup.mjs';
+import {ffmpegAvailable} from './media/ffmpeg.mjs';
 import {createRoutes, handleApi} from './routes.mjs';
 import {sendJson, securityHeaders, serveStatic} from './http.mjs';
 
@@ -29,11 +33,14 @@ const usage = createUsage(db, settings);
 const glossaries = createGlossaries(db);
 const profiles = createProfiles(db, {connections, glossaries});
 const memory = createMemory(db, settings);
-const queue = createQueue(db, {config, sealer, settings, connections, usage, log, profiles, glossaries, memory});
+const budget = createBudget(db, {settings, usage});
+const events = createEvents();
+const backup = createBackup(db, {config, settings, sealer, glossaries, log});
+const queue = createQueue(db, {config, sealer, settings, connections, usage, log, profiles, glossaries, memory, budget, events});
 const editor = createEditor(db, {queue, config});
 const archive = createArchive(db);
 let emby;
-const media = createMedia(db, {settings, connections, usage, queue, config, log, profiles, onWritten: (rootId, rel) => emby.afterWrite(rootId, rel)});
+const media = createMedia(db, {settings, connections, usage, queue, config, log, profiles, events, onWritten: (rootId, rel) => emby.afterWrite(rootId, rel)});
 emby = createEmby({settings, sealer, roots: () => media.roots(), log});
 queue.hooks.afterComplete = (file, result) => media.afterComplete(file, result);
 if (media.roots().length) log(`Media folders: ${media.roots().map(r => r.name).join(', ')}`);
@@ -42,7 +49,8 @@ if (auth.bootstrapOwner()) log(`Owner account created: ${config.adminUser}`);
 const seeded = connections.seedFromEnv(log);
 if (seeded) log(`Provider connections imported from env: ${seeded}`);
 
-const router = createRoutes({config, auth, settings, connections, queue, archive, usage, media, glossaries, profiles, memory, editor, emby});
+const diagnostics = async () => ({ffmpeg: await ffmpegAvailable(), mediaRoots: media.roots().length, privateHosts: (process.env.ALLOW_PRIVATE_HOSTS || '').split(',').filter(Boolean).length});
+const router = createRoutes({db, config, auth, settings, connections, queue, archive, usage, media, glossaries, profiles, memory, editor, emby, budget, events, backup, diagnostics});
 queue.start(() => auth.owner()?.id);
 setInterval(() => auth.cleanup(), 60000).unref();
 
@@ -52,6 +60,7 @@ const server = http.createServer(async (req, res) => {
     const path = new URL(req.url, 'http://localhost').pathname;
     if (path.startsWith('/api/') || path === '/health') {
       const data = await handleApi(router, auth, req, res, path);
+      if (res.headersSent) return res.writableEnded || res.end();
       return sendJson(res, res.statusCode === 201 ? 201 : 200, data);
     }
     if (req.method === 'GET' && await serveStatic(res, path)) return;
