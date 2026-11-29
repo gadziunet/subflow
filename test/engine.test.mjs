@@ -176,3 +176,39 @@ test('ASS: tagi, \\N i rysunki wracają bez zmian po pełnym przebiegu', async (
   assert.match(out, /,,\{\\an8\}PL Well,\\Nyes \{\\i1\}no\{\\i0\}\n/);
   assert.match(out, /\{\\p1\}m 0 0 l 10 0\{\\p0\}\n$/);
 });
+
+test('Znaczniki przesunięte na brzeg, w innej kolejności lub z literalnym \\N: ponowienie zamiast błędu całego pliku', async () => {
+  const src = '1\n00:00:01,000 --> 00:00:02,000\nI <i>really</i> mean\nit, OK?\n\n2\n00:00:03,000 --> 00:00:04,000\nShe said <b>no</b> to him\n';
+  const {units} = parse(src, 'srt');
+  const bad = {c001: '<x1/>Naprawdę<x2/> tak myślę<x3/>OK?', c002: 'Powiedziała mu <x2/>nie<x1/>'};
+  const good = {c001: 'Ja <x1/>naprawdę<x2/> tak<x3/>myślę, OK?', c002: 'Powiedziała mu <x1/>nie<x2/> stanowczo'};
+  const {result, calls} = await run(units, (req, n) => ({
+    translations: new Map(req.items.map(i => [i.id, (n === 1 ? bad : good)[i.id]])), usage: {}, truncated: false,
+  }));
+  assert.equal(calls.length, 2, 'only the broken items are sent again');
+  const out = rebuild(parse(src, 'srt'), result);
+  verifyRebuilt(src, out, 'srt');
+  assert.match(out, /Ja <i>naprawdę<\/i> tak\nmyślę, OK\?/);
+
+  const ass = '[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{\\an8}Well, {\\i1}yes{\\i0}\\Nno\n';
+  const a = parse(ass, 'ass');
+  const r2 = await run(a.units, (req, n) => ({
+    translations: new Map(req.items.map(i => [i.id, n === 1 ? 'Cóż, <x1/>tak<x2/>\\N nie<x3/>' : 'Cóż, <x1/>tak<x2/><x3/>nie'])), usage: {}, truncated: false,
+  }));
+  verifyRebuilt(ass, rebuild(a, r2.result), 'ass');
+  assert.equal(r2.calls.length, 2);
+});
+
+test('Wznowienie: zapisana partia z błędnymi znacznikami jest tłumaczona ponownie tylko w błędnej części', async () => {
+  const src = '1\n00:00:01,000 --> 00:00:02,000\nA <i>b</i> c\n\n2\n00:00:03,000 --> 00:00:04,000\nPlain line\n';
+  const {units} = parse(src, 'srt');
+  const saved = new Map([[0, {c001: '<x1/>B<x2/> c a', c002: 'Zwykła linia'}]]);
+  const {result, calls} = await run(units, req => ({translations: new Map(req.items.map(i => [i.id, 'A <x1/>b<x2/> c PL'])), usage: {}, truncated: false}), {
+    loadBatch: idx => saved.get(idx) || null,
+    saveBatch: (idx, r) => saved.set(idx, r),
+  });
+  assert.deepEqual(calls.map(c => c.items.map(i => i.id)), [['c001']]);
+  assert.equal(result.get('c002'), 'Zwykła linia');
+  verifyRebuilt(src, rebuild(parse(src, 'srt'), result), 'srt');
+  assert.equal(saved.get(0).c001, 'A <x1/>b<x2/> c PL', 'the repaired batch is saved');
+});

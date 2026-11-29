@@ -161,25 +161,30 @@ export async function translateUnits({units, plan, engine, call, onCall = () => 
   for (let idx = 0; idx < plan.length; idx++) {
     const ids = plan[idx];
     const saved = loadBatch(idx);
-    if (saved) {
-      for (const id of ids) {
-        if (typeof saved[id] !== 'string') throw Error('Saved batch is incomplete');
-        done.set(id, saved[id]);
-      }
+    const batchUnits = ids.map(id => byId.get(id));
+    // Saved batches are checked again: translations accepted by an older, weaker check are sent again,
+    // the valid ones are kept without a new request.
+    const kept = new Map();
+    if (saved) for (const unit of batchUnits) {
+      const ok = typeof saved[unit.id] === 'string' ? checkTranslation(unit, saved[unit.id]) : null;
+      if (ok !== null) kept.set(unit.id, ok);
+    }
+    if (saved && kept.size === ids.length) {
+      for (const id of ids) done.set(id, kept.get(id));
       doneUnits += ids.length;
       onProgress(doneUnits, units.length);
       continue;
     }
     checkStop();
-    const batchUnits = ids.map(id => byId.get(id));
-    const remembered = new Map();
+    const remembered = new Map(kept);
     if (memory) {
       for (const unit of batchUnits) {
+        if (remembered.has(unit.id)) continue;
         const hit = memory.lookup(unit);
         const ok = hit === null ? null : checkTranslation(unit, hit);
         if (ok !== null) remembered.set(unit.id, ok);
       }
-      if (remembered.size) onMemoryHit(remembered.size);
+      if (remembered.size > kept.size) onMemoryHit(remembered.size - kept.size);
     }
     const pending = batchUnits.filter(u => !remembered.has(u.id));
     const budget = {calls: 0, max: 10 + batchUnits.length * 3 + engine.retries * 4};

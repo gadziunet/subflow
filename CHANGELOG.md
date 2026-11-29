@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.0-beta.2]
+- Naprawa błędu „Tłumaczenie zmieniło znaczniki formatowania”: każdy przetłumaczony dialog jest od razu sprawdzany, czy po złożeniu pliku da te same znaczniki (kolejność, początek i koniec linii, przypadkowe `<...>`, `{...}`, `\N`, pusta linia). Błędny dialog jest tłumaczony ponownie, a nie psuje całego pliku
+- Ponowienie zadania, które wcześniej padło na tym błędzie, tłumaczy ponownie tylko błędne dialogi; poprawne zapisane partie zostają
+- Status odcinka jest odświeżany przed oznaczeniem pliku jako zapisanego
+- Folder z filmami podpięty pod `/media` działa bez `MEDIA_ROOTS` (widoczny jako „Multimedia”)
+- Szablon Unraid (`unraid/subflow.xml`) z ikoną; przy starcie jako root kontener sam nadaje `/data` właściciela PUID:PGID i uruchamia aplikację bez roota
+
 ## [2.0.0-beta.1]
 - Nowe widoki: Przegląd (zadania, zużycie, budżet, stan folderów, diagnostyka) i Kolejka (zadania w toku); Historia pokazuje zakończone
 - Postęp na żywo przez Server-Sent Events, przy braku połączenia odświeżanie co 2 s
@@ -11,8 +18,6 @@
 - Słowniki: import i eksport CSV (przecinek lub średnik, UTF-8 lub Windows-1250, nagłówki polskie lub angielskie)
 - Docker: obraz wieloetapowy z etapem testów, tini, PUID/PGID, obrazy AMD64 i ARM64, test Docker Compose w CI, archiwum ZIP w wydaniu
 - Dokumentacja: instalacja (Linux, Portainer, Synology, Unraid, reverse proxy), SECURITY.md, OpenAPI, licencja MIT
-- Folder z filmami podpięty pod `/media` działa bez `MEDIA_ROOTS` (widoczny jako „Multimedia”)
-- Szablon Unraid (`unraid/subflow.xml`) z ikoną; przy starcie jako root kontener sam nadaje `/data` właściciela PUID:PGID i uruchamia aplikację bez roota
 - Migracja bazy 5 -> 6 z automatyczną kopią
 
 ## [2.0.0-alpha.4]

@@ -49,7 +49,7 @@ function buildUnit(id, raw, ext, location) {
       plain += t.text;
     }
   }
-  return {id, text, plain, placeholders, prefix, suffix, ...location};
+  return {id, text, plain, placeholders, prefix, suffix, ext, ...location};
 }
 
 export function parse(source, ext) {
@@ -122,7 +122,23 @@ export function checkTranslation(unit, text) {
   const rest = t.replace(PLACEHOLDER, '');
   if (!rest.trim()) return null;
   if (/<\/?[a-z][^>]*>|\{\\/i.test(rest)) return null;
+  if (unit.ext && !roundTrips(unit, t) && roundTrips(unit, unit.text)) return null;
   return t;
+}
+
+// The translated dialogue must parse back into exactly the same tags, prefix and suffix as the source.
+// Catches what a simple check misses: tags moved to the start or end of the line, tags in another order,
+// stray "<...>" or "{...}" in the text, a literal \N in ASS, a blank line or a timing line in SRT/VTT.
+function roundTrips(unit, text) {
+  const body = text.replace(PLACEHOLDER, (_, n) => unit.placeholders[Number(n) - 1]);
+  const raw = unit.prefix + body + unit.suffix;
+  if (unit.ext !== 'ass' && unit.ext !== 'ssa') {
+    const lines = raw.split(/\r\n|\n|\r/);
+    if (lines.some((l, i) => (!l.trim() && i > 0 && i < lines.length - 1) || TIMING.test(l))) return false;
+  }
+  const again = buildUnit(unit.id, raw, unit.ext, {});
+  return !!again && again.prefix === unit.prefix && again.suffix === unit.suffix &&
+    again.placeholders.length === unit.placeholders.length && again.placeholders.every((p, i) => p === unit.placeholders[i]);
 }
 
 export function rebuild(parsed, translations) {

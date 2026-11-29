@@ -275,7 +275,6 @@ export function createMedia(db, {env = process.env, settings, connections, usage
     if (!file.target_rel || !file.target_root) return;
     const r = roots.find(x => x.id === file.target_root);
     const outcome = r ? await writeNoOverwrite(r, file.target_rel, '﻿' + result.replace(/^﻿/, '')) : {state: 'error', error: 'Media root not configured'};
-    db.prepare('UPDATE job_files SET write_state=?, write_error=? WHERE id=?').run(outcome.state, outcome.error || null, file.id);
     if (outcome.state === 'written' && file.media_item_id) {
       try {
         await scanner.refreshItem(file.media_item_id);
@@ -283,6 +282,8 @@ export function createMedia(db, {env = process.env, settings, connections, usage
         log('Status refresh failed: ' + e.message);
       }
     }
+    // Recorded after the status refresh, so whoever sees "written" also sees the updated episode status.
+    db.prepare('UPDATE job_files SET write_state=?, write_error=? WHERE id=?').run(outcome.state, outcome.error || null, file.id);
     if (outcome.state === 'written') await onWritten(file.target_root, file.target_rel).catch(e => log('Emby: ' + e.message));
   }
 

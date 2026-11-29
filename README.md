@@ -2,7 +2,7 @@
 
 Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę: Scaleway AI, OpenAI, dowolne API zgodne z OpenAI (np. Ollama), Gemini, DeepL, Google Cloud Translation albo własny LibreTranslate. Aplikacja do samodzielnego hostowania, dla jednego właściciela, z własnymi kluczami API.
 
-> **Status: 2.0.0-beta.1.** Wersja testowa (gałąź `v2`). Stabilna wersja to 1.0.7 na gałęzi `main`. Raport bety i znane ograniczenia: `docs/v2/etap-5-raport.md`. Licencja MIT.
+> **Status: 2.0.0-beta.2.** Wersja testowa (gałąź `v2`). Stabilna wersja to 1.0.7 na gałęzi `main`. Raport bety i znane ograniczenia: `docs/v2/etap-5-raport.md`. Licencja MIT.
 
 ## Co działa
 

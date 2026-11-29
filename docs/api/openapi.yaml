@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SubFlow API
-  version: 2.0.0-beta.1
+  version: 2.0.0-beta.2
   license: {name: MIT, identifier: MIT}
   description: |
     REST API aplikacji SubFlow (jeden właściciel). Wszystkie ścieżki poza oznaczonymi jako publiczne wymagają ciasteczka sesji `sf`.

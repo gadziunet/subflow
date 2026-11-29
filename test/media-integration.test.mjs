@@ -30,7 +30,7 @@ function mockProvider() {
       state.calls++;
       const {items} = JSON.parse(JSON.parse(body).messages[1].content);
       if (state.delay) await new Promise(r => setTimeout(r, state.delay));
-      return res.end(JSON.stringify({choices: [{message: {content: JSON.stringify({translations: items.map(i => ({id: i.id, text: 'Nie wiem, czy to jest dobry pomysł, ale już tu jestem i czekam na ciebie. ' + (i.text.match(/<x\d+\/>/g) || []).join('')}))})}, finish_reason: 'stop'}], usage: {prompt_tokens: 500, completion_tokens: 100}}));
+      return res.end(JSON.stringify({choices: [{message: {content: JSON.stringify({translations: items.map(i => ({id: i.id, text: 'Nie wiem, czy to jest dobry pomysł, ale już tu jestem i czekam na ciebie. ' + i.text.replace(/(<x\d+\/>)|[A-Za-z']+/g, (m, ph) => ph || 'tak')}))})}, finish_reason: 'stop'}], usage: {prompt_tokens: 500, completion_tokens: 100}}));
     }
     res.statusCode = 404;
     res.end('{}');
