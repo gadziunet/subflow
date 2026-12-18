@@ -1,0 +1,8 @@
+# Optional developer override. Use only with a local source checkout:
+# docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  subflow:
+    image: subflow:local
+    build:
+      context: .
+      target: runtime

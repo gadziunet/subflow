@@ -1,29 +1,55 @@
-# Instalacja SubFlow 2.0 — szczegóły
+# Instalacja SubFlow 2.0
 
-Podstawowa instalacja jest w [README](../README.md#instalacja-docker-compose). Tu są wskazówki dla konkretnych systemów. Wszystkie adresy i nazwy w przykładach są przykładowe (`example.com`, `192.168.1.x`).
+[English installation guide](installation.md) · [docker-compose.yml](../docker-compose.yml)
+
+SubFlow 2.0 to wersja beta. Gotowy publiczny obraz `ghcr.io/gadziunet/subflow:v2` pozwala zainstalować aplikację bez klonowania repozytorium i budowania obrazu.
+
+## Szybka instalacja — kopiuj i wklej
+
+1. Skopiuj zawartość [docker-compose.yml](../docker-compose.yml) do edytora stacka (np. Portainer, Stackmoor, Docker Compose Manager) lub zapisz ją w lokalnym pliku `docker-compose.yml`.
+2. Ustaw zmienne środowiskowe stacka albo plik `.env` w tym samym katalogu. Minimalnie:
+
+   ```dotenv
+   APP_SECRET=CHANGE_ME
+   ADMIN_PASSWORD=CHANGE_ME
+   ```
+
+   Zamień obie wartości. Sekret wygeneruj poleceniem `openssl rand -hex 32`; hasło powinno mieć minimum 12 znaków. Nie zmieniaj `APP_SECRET` po instalacji. W lokalnym pliku `.env` ujmij hasło w pojedyncze cudzysłowy, jeśli zawiera znaki specjalne, np. `$`. Nie publikuj pliku z sekretami.
+
+   Jeśli edytor nie ma osobnych pól zmiennych, zastąp dwa odpowiednie wyrażenia w sekcji `environment` wartościami w cudzysłowach. Zachowaj konfigurację jako prywatną.
+
+3. Uruchom stack przez przycisk Deploy/Apply lub wykonaj `docker compose up -d`.
+4. Otwórz WebUI i zaloguj się jako `admin`. Dodaj dostawcę tłumaczeń w **Ustawienia → Dostawcy**.
+
+Domyślnie port panelu jest dostępny wyłącznie na hoście (`127.0.0.1:8080`). Aby uzyskać dostęp z zaufanej sieci lokalnej, ustaw `BIND_ADDRESS=0.0.0.0` i ogranicz dostęp firewallem. Przy dostępie z Internetu skonfiguruj reverse proxy HTTPS.
 
 Zasady wspólne:
 
 - Jeden kontener, jeden trwały wolumen `/data`. Nie uruchamiaj kilku replik.
 - Nie montuj `/` hosta ani `/var/run/docker.sock`. Udostępniaj tylko foldery z filmami, które mają być widoczne w zakładce **Foldery**.
-- Proces działa jako `PUID:PGID` (domyślnie `1000:1000`). Ten użytkownik musi móc pisać w `/data` i w folderach z filmami. Zamiast `chmod 777` nadaj właściciela albo wspólną grupę.
-- Domyślnie aplikacja nasłuchuje tylko na `127.0.0.1:8080`. Do sieci lokalnej wystaw ją świadomie (`BIND_ADDRESS=0.0.0.0` + firewall), do Internetu tylko przez reverse proxy z HTTPS.
+- Proces działa jako `PUID:PGID` (domyślnie `1000:1000`). Ten użytkownik musi mieć prawo zapisu w `/data` i w folderach z filmami; nie używaj `chmod 777`.
+- Opcjonalne klucze API z pliku [.env.example](../.env.example) są importowane przy pierwszym starcie. Późniejsze zmiany dostawców wykonuj w panelu.
 
 ## Linux (Docker Compose)
 
+Zapisz plik compose z repozytorium:
+
 ```sh
-git clone https://github.com/gadziunet/subflow.git
+mkdir -p subflow
 cd subflow
-cp .env.example .env
-openssl rand -hex 32        # wklej jako APP_SECRET
-nano .env                   # ADMIN_PASSWORD, opcjonalnie MEDIA_ROOTS, PUID/PGID
-docker compose up -d --build
+curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/gadziunet/subflow/v2/docker-compose.yml
+openssl rand -hex 32
+nano .env
+# Ustaw APP_SECRET (wygenerowany sekret) i ADMIN_PASSWORD.
+docker compose up -d
 docker compose logs -f
 ```
 
+Aktualizacja: `docker compose pull && docker compose up -d`. Przed aktualizacją zrób kopię danych i zachowaj APP_SECRET.
+
 ### Inny UID niż 1000
 
-Nazwany wolumen `subflow-data` dostaje właściciela z obrazu (UID 1000). Jeśli ustawiasz inny `PUID`, użyj zamiast niego folderu na hoście:
+Ustaw `PUID` i `PGID`. Przy innym UID zamiast nazwanego wolumenu możesz użyć wcześniej przygotowanego folderu:
 
 ```yaml
     volumes:
@@ -31,27 +57,29 @@ Nazwany wolumen `subflow-data` dostaje właściciela z obrazu (UID 1000). Jeśli
 ```
 
 ```sh
-mkdir -p data && sudo chown 1026:100 data    # wartości PUID:PGID z .env
+mkdir -p data && sudo chown 1026:100 data
 ```
 
-## Portainer
+Wstaw właściwe wartości UID i GID.
 
-**Stacks → Add stack → Repository**:
+## Portainer i Stackmoor
 
-1. Repository URL: `https://github.com/gadziunet/subflow`, reference: `refs/heads/v2`, compose path: `docker-compose.yml`. Portainer zbuduje obraz z repozytorium.
-2. **Environment variables**: dodaj co najmniej `APP_SECRET` (64 znaki z `openssl rand -hex 32`), `ADMIN_PASSWORD`, opcjonalnie `MEDIA_ROOTS`, `PUID`, `PGID`, `ALLOW_PRIVATE_HOSTS`. Plik `docker-compose.yml` czyta `.env` (`env_file`); w Portainerze utwórz go opcją „Load variables from .env file” albo zamień `env_file` na sekcję `environment`.
-3. Folder z filmami dopisz w edytorze stacka w `volumes`, np. `- /srv/multimedia:/media`.
+1. W Portainerze: **Stacks → Add stack → Web editor**. W Stackmoor: utwórz nowy stack Docker Compose.
+2. Wklej cały [docker-compose.yml](../docker-compose.yml).
+3. W zmiennych środowiskowych ustaw `APP_SECRET`, `ADMIN_PASSWORD` i opcjonalnie `BIND_ADDRESS`, `PUID`, `PGID`, `ALLOW_PRIVATE_HOSTS`, `MEDIA_ROOTS`.
+4. Opcjonalnie dodaj pod `volumes` udział z filmami, np. `/srv/multimedia:/media`.
+5. Kliknij Deploy. Jeśli panel ma być dostępny z LAN, ustaw świadomie `BIND_ADDRESS=0.0.0.0` i firewall.
 
-Obraz z rejestru zamiast budowania: w `docker-compose.yml` zamień sekcję `build` na `image: ghcr.io/gadziunet/subflow:v2` (tag publikowany przez CI z gałęzi `v2`; po wydaniu bety także `2.0.0-beta.1`).
+Nie potrzebujesz repozytorium Git, kontekstu budowania ani pliku `.env` w kontenerze. Zmienne mogą pochodzić z edytora stacka.
 
 ## Synology (Container Manager)
 
-1. Utwórz folder, np. `/volume1/docker/subflow`, i skopiuj do niego repozytorium (albo samo `docker-compose.yml`, `.env.example` z `image:` zamiast `build:`).
-2. Sprawdź UID/GID użytkownika, który ma dostęp do folderu z filmami (SSH: `id nazwa_uzytkownika`, zwykle np. `1026:100`). Wpisz je jako `PUID` i `PGID` w `.env`.
-3. Użyj folderu na dane zamiast nazwanego wolumenu: `- /volume1/docker/subflow/data:/data` i nadaj mu tego właściciela (`chown 1026:100`).
-4. Folder z filmami: `- /volume1/video:/media` (widoczny jako „Multimedia”, bez `MEDIA_ROOTS`).
-5. **Container Manager → Projekt → Utwórz**, wskaż folder i `docker-compose.yml`.
-6. Dostęp z Internetu: **Panel sterowania → Portal logowania → Zaawansowane → Odwrotny serwer proxy**, HTTPS z certyfikatem, cel `http://localhost:8080`. W `.env`: `SECURE_COOKIE=true`, `TRUSTED_PROXY` = adres, z którego proxy łączy się z kontenerem (widoczny w logu przy logowaniu albo bramka sieci Dockera, np. `172.17.0.1`).
+1. Utwórz folder, np. `/volume1/docker/subflow`, i zapisz tam [docker-compose.yml](../docker-compose.yml) oraz lokalny `.env` ze zmiennymi.
+2. Sprawdź UID/GID użytkownika mającego dostęp do filmów (SSH: `id nazwa_uzytkownika`, np. `1026:100`). Ustaw `PUID` i `PGID`.
+3. Zamiast nazwanego wolumenu użyj `/volume1/docker/subflow/data:/data` i nadaj katalogowi danych właściwego właściciela.
+4. Opcjonalnie podepnij `/volume1/video:/media`.
+5. **Container Manager → Projekt → Utwórz**, wskaż folder i plik compose.
+6. Przy dostępie z Internetu użyj reverse proxy HTTPS; ustaw `SECURE_COOKIE=true` i `TRUSTED_PROXY` na faktyczny adres IP proxy widziany przez kontener.
 
 ## Unraid
 
@@ -82,9 +110,9 @@ Zapis napisów obok filmów wymaga prawa zapisu dla `99:100` — na udziałach U
 ### Docker Compose
 
 1. Zainstaluj wtyczkę **Docker Compose Manager** (Community Applications) albo użyj terminala.
-2. Skopiuj repozytorium, np. do `/mnt/user/appdata/subflow-src`.
-3. W `.env`: `PUID=99`, `PGID=100`, dane w `- /mnt/user/appdata/subflow:/data` (folder z właścicielem `99:100`), filmy np. `- /mnt/user/multimedia:/media`.
-4. Uruchom stack (`docker compose up -d --build`).
+2. Wklej lub zapisz gotowy [docker-compose.yml](../docker-compose.yml).
+3. Ustaw zmienne `APP_SECRET`, `ADMIN_PASSWORD`, `PUID=99`, `PGID=100`; zamiast nazwanego wolumenu podepnij `/mnt/user/appdata/subflow:/data` (folder z właścicielem `99:100`). Opcjonalnie filmy: `/mnt/user/multimedia:/media`. Skonfiguruj dostęp z LAN, jeśli jest potrzebny.
+4. Uruchom stack (`docker compose up -d` lub Deploy).
 
 ## Reverse proxy z HTTPS
 
@@ -145,3 +173,14 @@ Nazwy usług z tego samego pliku compose (np. `ollama`) też trzeba dopisać. Zm
 ## Udziały SMB/NFS
 
 Montuj udział na hoście (fstab, autofs, Synology/Unraid robią to same) i podaj kontenerowi zwykły bind mount. SubFlow nie przechowuje haseł udziałów. Zapis napisów odbywa się przez plik tymczasowy w tym samym folderze i atomowe dowiązanie bez nadpisywania; na udziałach bez dowiązań twardych aplikacja używa kopii z flagą „nie nadpisuj”. Zapis na SMB/NFS nie był jeszcze testowany na prawdziwym serwerze.
+
+
+## Budowanie ze źródeł (dla deweloperów)
+
+Po sklonowaniu gałęzi `v2`, przygotuj `.env`, a następnie użyj:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+To używa lokalnego obrazu `subflow:local`. Standardowa instalacja nie wymaga tego kroku.

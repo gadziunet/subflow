@@ -1,5 +1,7 @@
 # SubFlow
 
+[English installation guide](docs/installation.md) · [Polska instrukcja instalacji](docs/instalacja.md) · [Docker Compose](docker-compose.yml)
+
 Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę: Scaleway AI, OpenAI, dowolne API zgodne z OpenAI (np. Ollama), Gemini, DeepL, Google Cloud Translation albo własny LibreTranslate. Aplikacja do samodzielnego hostowania, dla jednego właściciela, z własnymi kluczami API.
 
 > **Status: 2.0.0-beta.2.** Wersja testowa (gałąź `v2`). Stabilna wersja to 1.0.7 na gałęzi `main`. Raport bety i znane ograniczenia: `docs/v2/etap-5-raport.md`. Licencja MIT.
@@ -28,24 +30,21 @@ Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę: Scaleway AI
 
 ## Instalacja (Docker Compose)
 
-```sh
-git clone https://github.com/gadziunet/subflow.git
-cd subflow
-cp .env.example .env
-openssl rand -hex 32        # wynik wklej jako APP_SECRET w .env
-nano .env                   # ustaw ADMIN_PASSWORD (min. 12 znaków)
-docker compose up -d --build
-docker compose logs -f
-```
+**Kopiuj i wklej** gotowy [docker-compose.yml](docker-compose.yml) do edytora stacka (Portainer, Stackmoor, Docker Compose Manager). Plik używa publicznego obrazu `ghcr.io/gadziunet/subflow:v2`; nie trzeba pobierać kodu ani budować obrazu.
 
-Aplikacja działa pod `http://127.0.0.1:8080`. Zaloguj się jako `admin` (lub `ADMIN_USER`) hasłem z `ADMIN_PASSWORD`, potem dodaj dostawcę w **Ustawienia → Dostawcy**.
+Ustaw zmienne środowiskowe stacka albo lokalny `.env`:
 
+- `APP_SECRET` — losowy sekret z `openssl rand -hex 32` (nie zmieniaj po instalacji).
+- `ADMIN_PASSWORD` — hasło właściciela, min. 12 znaków, wymagane przy pierwszym starcie.
+- Opcjonalnie `BIND_ADDRESS=0.0.0.0` dla dostępu z zaufanej sieci LAN (ogranicz dostęp firewallem).
+
+Uruchom stack przez Deploy lub `docker compose up -d`. Domyślnie aplikacja jest dostępna na hoście pod `http://127.0.0.1:8080`. Zaloguj się jako `admin` (lub `ADMIN_USER`), potem dodaj dostawcę w **Ustawienia → Dostawcy**.
+
+- Konfiguracja przykładowa: [`.env.example`](.env.example). Zmienne są przekazywane w sekcji `environment` pliku compose. Plik `.env` nie jest wymagany, jeżeli ustawiasz wartości w edytorze stacka.
 - `ADMIN_PASSWORD` jest potrzebne tylko przy pierwszym starcie. Później hasło zmieniasz w **Ustawienia → Bezpieczeństwo**.
-- Klucze API możesz podać w `.env` (np. `SCALEWAY_API_KEY`). Są wczytywane tylko przy pierwszym starcie, potem panel jest jedynym miejscem ich zmiany.
-- Nie zmieniaj `APP_SECRET` po instalacji — zapisane klucze API przestaną się odszyfrowywać.
-- Dostęp z sieci lokalnej: `BIND_ADDRESS=0.0.0.0` i ogranicz dostęp firewallem.
-- Lokalna Ollama, LibreTranslate albo Emby w sieci domowej: dopisz host do `ALLOW_PRIVATE_HOSTS` (np. `ALLOW_PRIVATE_HOSTS=192.168.1.20`). Bez tego takie adresy są blokowane.
-- Unraid: gotowy szablon `unraid/subflow.xml`. Instrukcje dla Portainera, Synology, Unraid i przykłady reverse proxy: [`docs/instalacja.md`](docs/instalacja.md).
+- Klucze API są opcjonalne w zmiennych startowych; później ustawiasz je w panelu. Lokalną Ollamę, LibreTranslate lub Emby dopuszczasz jawnie przez `ALLOW_PRIVATE_HOSTS`.
+- Unraid: gotowy szablon [`unraid/subflow.xml`](unraid/subflow.xml).
+- Instrukcja po polsku: [`docs/instalacja.md`](docs/instalacja.md). English guide: [`docs/installation.md`](docs/installation.md).
 
 ### Za reverse proxy z HTTPS
 
@@ -104,12 +103,12 @@ Klucze API w kopii bazy odczyta tylko instancja z tym samym `APP_SECRET`. Usuni�
 ## Aktualizacja
 
 ```sh
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 docker compose logs -f     # migracje schematu i kopia przed nimi są widoczne w logu
 ```
 
-Z obrazem z rejestru: `docker compose pull && docker compose up -d`.
+Deweloperzy pracujący na lokalnym kodzie: po `git pull` uruchom `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
 
 ## Aktualizacja z 1.x
 

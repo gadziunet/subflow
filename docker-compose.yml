@@ -1,19 +1,39 @@
 services:
   subflow:
-    build:
-      context: .
-      target: runtime
-    # Gotowy obraz zamiast budowania: usuń sekcję build i wpisz image: ghcr.io/gadziunet/subflow:v2
-    # UID:GID procesu. Musi mieć prawo zapisu w /data i w folderach z filmami (docs/instalacja.md).
+    image: ghcr.io/gadziunet/subflow:v2
     user: "${PUID:-1000}:${PGID:-1000}"
     restart: unless-stopped
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${HOST_PORT:-8080}:8080"
-    env_file: .env
+    environment:
+      # Set these in your stack's environment variables or a local .env file.
+      APP_SECRET: "${APP_SECRET:?Set APP_SECRET to a random secret}"
+      ADMIN_USER: "${ADMIN_USER:-admin}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      SECURE_COOKIE: "${SECURE_COOKIE:-false}"
+      TRUSTED_PROXY: "${TRUSTED_PROXY:-}"
+      ALLOW_PRIVATE_HOSTS: "${ALLOW_PRIVATE_HOSTS:-}"
+      MEDIA_ROOTS: "${MEDIA_ROOTS:-}"
+      MEDIA_MAX_FILES: "${MEDIA_MAX_FILES:-10000}"
+      MAX_FILES: "${MAX_FILES:-50}"
+      DAILY_CHARS: "${DAILY_CHARS:-1000000}"
+      RETENTION_HOURS: "${RETENTION_HOURS:-24}"
+      # Optional initial providers. You can add them later in the web UI.
+      SCALEWAY_API_KEY: "${SCALEWAY_API_KEY:-}"
+      SCALEWAY_BASE_URL: "${SCALEWAY_BASE_URL:-https://api.scaleway.ai/v1}"
+      SCALEWAY_MODEL: "${SCALEWAY_MODEL:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      OPENAI_MODEL: "${OPENAI_MODEL:-}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-}"
+      DEEPL_API_KEY: "${DEEPL_API_KEY:-}"
+      DEEPL_FREE: "${DEEPL_FREE:-true}"
+      GOOGLE_API_KEY: "${GOOGLE_API_KEY:-}"
+      LIBRETRANSLATE_URL: "${LIBRETRANSLATE_URL:-}"
+      LIBRETRANSLATE_KEY: "${LIBRETRANSLATE_KEY:-}"
     volumes:
       - subflow-data:/data
-      # Folder z filmami: odkomentuj i wpisz swoją ścieżkę. Podpięty pod /media pojawi się jako „Multimedia”,
-      # MEDIA_ROOTS nie jest wtedy potrzebne. Proces (PUID:PGID) potrzebuje w nim prawa zapisu.
+      # Optional media folder; make sure PUID:PGID has the required access.
       # - /srv/multimedia:/media
     read_only: true
     tmpfs:
