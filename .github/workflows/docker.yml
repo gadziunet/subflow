@@ -2,7 +2,7 @@ name: Docker image
 
 on:
   push:
-    branches: [main, v2]
+    branches: [main]
     tags: ['v*', '[0-9]*']
   workflow_dispatch:
 
@@ -99,7 +99,6 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=edge,branch=main
-            type=raw,value=v2,enable=${{ github.ref == 'refs/heads/v2' }}
             type=semver,pattern={{version}}
 
       - uses: docker/build-push-action@v6

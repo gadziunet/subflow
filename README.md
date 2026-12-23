@@ -30,7 +30,7 @@ Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę: Scaleway AI
 
 ## Instalacja (Docker Compose)
 
-**Kopiuj i wklej** gotowy [docker-compose.yml](docker-compose.yml) do edytora stacka (Portainer, Stackmoor, Docker Compose Manager). Plik używa publicznego obrazu `ghcr.io/gadziunet/subflow:v2`; nie trzeba pobierać kodu ani budować obrazu.
+**Kopiuj i wklej** gotowy [docker-compose.yml](docker-compose.yml) do edytora stacka (Portainer, Stackmoor, Docker Compose Manager). Plik używa publicznego obrazu `ghcr.io/gadziunet/subflow:edge`; nie trzeba pobierać kodu ani budować obrazu.
 
 Ustaw zmienne środowiskowe stacka albo lokalny `.env`:
 
@@ -155,7 +155,7 @@ Struktura: `src/server/` (API, baza, kolejka, dostawcy, parser), `src/web/` (int
 
 ## Obraz Docker i wydania
 
-GitHub Actions (`.github/workflows/docker.yml`) uruchamia testy, test Docker Compose (start, healthcheck, trwałość wolumenu, proces bez roota) i buduje obraz `ghcr.io/gadziunet/subflow` dla `linux/amd64` i `linux/arm64`: push do `main` daje tag `edge`, push do `v2` tag `v2`, tag `x.y.z` (lub `vx.y.z`) tag `x.y.z` i wydanie na GitHubie z opisem z `CHANGELOG.md` oraz archiwum ZIP z kodem. Wersje z myślnikiem (np. `2.0.0-beta.1`) są oznaczane jako przedpremierowe. Przed wydaniem podbij wersję w `package.json` — Actions sprawdzi zgodność z tagiem.
+GitHub Actions (`.github/workflows/docker.yml`) uruchamia testy, test Docker Compose (start, healthcheck, trwałość wolumenu, proces bez roota) i buduje obraz `ghcr.io/gadziunet/subflow` dla `linux/amd64` i `linux/arm64`: push do `main` daje tag `edge`, tag `x.y.z` (lub `vx.y.z`) tag `x.y.z` i wydanie na GitHubie z opisem z `CHANGELOG.md` oraz archiwum ZIP z kodem. Wersje z myślnikiem (np. `2.0.0-beta.1`) są oznaczane jako przedpremierowe. Przed wydaniem podbij wersję w `package.json` — Actions sprawdzi zgodność z tagiem.
 
 Dokumentacja API: [`docs/api/openapi.yaml`](docs/api/openapi.yaml). Zgłaszanie problemów bezpieczeństwa: [`SECURITY.md`](SECURITY.md).
 

@@ -4,7 +4,7 @@
 
 ## 0. Decyzje właściciela (28.11.2026)
 
-- Prace nad 2.0 na gałęzi `v2`; `main` zostaje wersją 1.x do czasu bety 2.0. Repozytorium zostanie upublicznione przy becie.
+- Prace nad 2.0 na gałęzi `main` (od 23.12.2026; gałąź `v2` nie jest już używana). Wersja 1.x jest pod tagiem `1.0.7`. Repozytorium jest publiczne.
 - Frontend i backend w czystym JavaScript (moduły ES), bez frameworka i bez kroku budowania. TypeScript, React i Tailwind ze specyfikacji nie są używane.
 - Klucze API i ustawienia dostawców w panelu ustawień (szyfrowane w bazie, zmiana bez restartu); zmienne env tylko jako wartości początkowe.
 - Wycofany pakiet Cloudron. Jedyna obsługiwana instalacja: Docker Compose.

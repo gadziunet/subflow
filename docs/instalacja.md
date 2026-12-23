@@ -2,7 +2,7 @@
 
 [English installation guide](installation.md) · [docker-compose.yml](../docker-compose.yml)
 
-SubFlow 2.0 to wersja beta. Gotowy publiczny obraz `ghcr.io/gadziunet/subflow:v2` pozwala zainstalować aplikację bez klonowania repozytorium i budowania obrazu.
+SubFlow 2.0 to wersja beta. Gotowy publiczny obraz `ghcr.io/gadziunet/subflow:edge` pozwala zainstalować aplikację bez klonowania repozytorium i budowania obrazu.
 
 ## Szybka instalacja — kopiuj i wklej
 
@@ -37,7 +37,7 @@ Zapisz plik compose z repozytorium:
 ```sh
 mkdir -p subflow
 cd subflow
-curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/gadziunet/subflow/v2/docker-compose.yml
+curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/gadziunet/subflow/main/docker-compose.yml
 openssl rand -hex 32
 nano .env
 # Ustaw APP_SECRET (wygenerowany sekret) i ADMIN_PASSWORD.
@@ -85,7 +85,7 @@ Nie potrzebujesz repozytorium Git, kontekstu budowania ani pliku `.env` w konten
 
 ### Szablon (zalecane)
 
-W repozytorium jest szablon `unraid/subflow.xml` z obrazem `ghcr.io/gadziunet/subflow:v2` i tymi samymi zabezpieczeniami co w compose (system plików tylko do odczytu, `no-new-privileges`, limity pamięci i procesów).
+W repozytorium jest szablon `unraid/subflow.xml` z obrazem `ghcr.io/gadziunet/subflow:edge` i tymi samymi zabezpieczeniami co w compose (system plików tylko do odczytu, `no-new-privileges`, limity pamięci i procesów).
 
 Folderu danych nie trzeba przygotowywać. Kontener startuje jako root tylko na chwilę: nadaje folderowi `/data` właściciela `PUID:PGID` (domyślnie `99:100`, nobody:users), a potem uruchamia aplikację już jako ten użytkownik. Ma do tego tylko uprawnienia `CHOWN`, `SETUID`, `SETGID` i `DAC_READ_SEARCH`; po zmianie użytkownika aplikacja nie ma żadnych. Foldery z filmami nie są zmieniane. `PUID=0` jest odrzucane.
 
@@ -93,7 +93,7 @@ Folderu danych nie trzeba przygotowywać. Kontener startuje jako root tylko na c
 
    ```sh
    wget -O /boot/config/plugins/dockerMan/templates-user/my-SubFlow.xml \
-     https://raw.githubusercontent.com/gadziunet/subflow/v2/unraid/subflow.xml
+     https://raw.githubusercontent.com/gadziunet/subflow/main/unraid/subflow.xml
    ```
 
    Możesz też skopiować plik ręcznie przez udział `flash` do `config/plugins/dockerMan/templates-user/`. Obraz jest publiczny, logowanie do rejestru nie jest potrzebne.
@@ -177,7 +177,7 @@ Montuj udział na hoście (fstab, autofs, Synology/Unraid robią to same) i poda
 
 ## Budowanie ze źródeł (dla deweloperów)
 
-Po sklonowaniu gałęzi `v2`, przygotuj `.env`, a następnie użyj:
+Po sklonowaniu gałęzi `main`, przygotuj `.env`, a następnie użyj:
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build

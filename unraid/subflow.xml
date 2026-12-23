@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>SubFlow</Name>
-  <Repository>ghcr.io/gadziunet/subflow:v2</Repository>
+  <Repository>ghcr.io/gadziunet/subflow:edge</Repository>
   <Registry>https://github.com/gadziunet/subflow/pkgs/container/subflow</Registry>
   <Network>bridge</Network>
   <MyIP/>
@@ -14,8 +14,8 @@
 Przed pierwszym startem wpisz APP_SECRET (openssl rand -hex 32) i ADMIN_PASSWORD (min. 12 znaków). APP_SECRET nie zmieniaj po instalacji. Folder danych kontener przygotuje sam (właściciel PUID:PGID), potem aplikacja działa jako ten użytkownik, nie jako root.</Overview>
   <Category>MediaApp:Video Tools:Utilities</Category>
   <WebUI>http://[IP]:[PORT:8080]/</WebUI>
-  <TemplateURL>https://raw.githubusercontent.com/gadziunet/subflow/v2/unraid/subflow.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/gadziunet/subflow/v2/unraid/subflow.png</Icon>
+  <TemplateURL>https://raw.githubusercontent.com/gadziunet/subflow/main/unraid/subflow.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/gadziunet/subflow/main/unraid/subflow.png</Icon>
   <ExtraParams>--user 0:0 --read-only --tmpfs /tmp:size=256m --cap-drop=ALL --cap-add=CHOWN --cap-add=SETUID --cap-add=SETGID --cap-add=DAC_READ_SEARCH --security-opt=no-new-privileges:true --memory=512m --pids-limit=100</ExtraParams>
   <PostArgs/>
   <CPUset/>

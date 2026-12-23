@@ -2,7 +2,7 @@
 
 [Polska instrukcja](instalacja.md) · [docker-compose.yml](../docker-compose.yml)
 
-SubFlow 2.0 is a **beta**. Use the published image `ghcr.io/gadziunet/subflow:v2` to install it without cloning the repository or building an image. The stable 1.0.7 release uses a different data layout; back up your data and read the upgrade instructions in the [README](../README.md#aktualizacja-z-1x) before switching from 1.x.
+SubFlow 2.0 is a **beta**. Use the published image `ghcr.io/gadziunet/subflow:edge` to install it without cloning the repository or building an image. The stable 1.0.7 release uses a different data layout; back up your data and read the upgrade instructions in the [README](../README.md#aktualizacja-z-1x) before switching from 1.x.
 
 ## Quick install — copy and paste
 
@@ -37,7 +37,7 @@ You only need the Compose file and your environment variables:
 ```sh
 mkdir -p subflow
 cd subflow
-curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/gadziunet/subflow/v2/docker-compose.yml
+curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/gadziunet/subflow/main/docker-compose.yml
 openssl rand -hex 32
 nano .env
 # Set APP_SECRET to the generated secret and define ADMIN_PASSWORD.
@@ -92,7 +92,7 @@ No Git checkout, build context or container-side `.env` file is needed. The Comp
 
 ### Template (recommended)
 
-The repository includes [unraid/subflow.xml](../unraid/subflow.xml), which uses `ghcr.io/gadziunet/subflow:v2` and the same hardening measures as Compose (read-only filesystem, no-new-privileges, memory and process limits).
+The repository includes [unraid/subflow.xml](../unraid/subflow.xml), which uses `ghcr.io/gadziunet/subflow:edge` and the same hardening measures as Compose (read-only filesystem, no-new-privileges, memory and process limits).
 
 You do not need to prepare the data directory yourself with the template. The container starts as root briefly to set ownership of `/data` to `PUID:PGID` (default `99:100`, nobody:users), then runs the application as that user. It uses only the required capabilities `CHOWN`, `SETUID`, `SETGID` and `DAC_READ_SEARCH` during that initialization. The application drops privileges, media directory ownership is not modified, and `PUID=0` is refused.
 
@@ -100,7 +100,7 @@ You do not need to prepare the data directory yourself with the template. The co
 
    ```sh
    wget -O /boot/config/plugins/dockerMan/templates-user/my-SubFlow.xml \
-     https://raw.githubusercontent.com/gadziunet/subflow/v2/unraid/subflow.xml
+     https://raw.githubusercontent.com/gadziunet/subflow/main/unraid/subflow.xml
    ```
 
    Alternatively, copy the file manually through the `flash` share to `config/plugins/dockerMan/templates-user/`. The image is public, so registry sign-in is not required.
@@ -190,7 +190,7 @@ Mount the share on the host (through fstab, autofs, Synology or Unraid), then bi
 If you want to work with the local source code instead of the published image:
 
 ```sh
-git clone --branch v2 https://github.com/gadziunet/subflow.git
+git clone https://github.com/gadziunet/subflow.git
 cd subflow
 cp .env.example .env
 # Set APP_SECRET and ADMIN_PASSWORD.
