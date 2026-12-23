@@ -48,6 +48,13 @@ export function render(container) {
     Promise.all([loadBrowser(), loadItems()]).catch(fail);
   }
 
+  function selectBox({rel, name}) {
+    return h('input', {type: 'checkbox', checked: view.checked.has(rel), 'aria-label': t('media.select', {name}), onchange: e => {
+      e.target.checked ? view.checked.add(rel) : view.checked.delete(rel);
+      selectionChanged();
+    }});
+  }
+
   async function loadBrowser() {
     const data = await api('GET', `/api/media/browse?root=${encodeURIComponent(view.rootId)}&path=${encodeURIComponent(view.path)}`);
     const crumbs = [h('button', {class: 'link', onclick: () => go('')}, data.root.name)];
@@ -60,18 +67,10 @@ export function render(container) {
     const here = [...data.dirs, ...data.videos].map(x => x.rel);
     const rows = [];
     for (const d of data.dirs) {
-      const box = h('input', {type: 'checkbox', checked: view.checked.has(d.rel), 'aria-label': t('media.select', {name: d.name}), onchange: e => {
-        e.target.checked ? view.checked.add(d.rel) : view.checked.delete(d.rel);
-        selectionChanged();
-      }});
-      rows.push(h('tr', {}, h('td', {}, box), h('td', {}, h('button', {class: 'link folder', onclick: () => go(d.rel)}, '📁 ' + d.name)), h('td', {class: 'muted'}, summaryText(d.summary))));
+      rows.push(h('tr', {}, h('td', {}, selectBox(d)), h('td', {}, h('button', {class: 'link folder', onclick: () => go(d.rel)}, '📁 ' + d.name)), h('td', {class: 'muted'}, summaryText(d.summary))));
     }
     for (const v of data.videos) {
-      const box = h('input', {type: 'checkbox', checked: view.checked.has(v.rel), 'aria-label': t('media.select', {name: v.name}), onchange: e => {
-        e.target.checked ? view.checked.add(v.rel) : view.checked.delete(v.rel);
-        selectionChanged();
-      }});
-      rows.push(h('tr', {}, h('td', {}, box), h('td', {}, v.name, v.changed ? h('small', {class: 'block warn'}, t('media.changed')) : null), h('td', {}, badge(v.status, v.processing))));
+      rows.push(h('tr', {}, h('td', {}, selectBox(v)), h('td', {}, v.name, v.changed ? h('small', {class: 'block warn'}, t('media.changed')) : null), h('td', {}, badge(v.status, v.processing))));
     }
     const recursive = h('input', {type: 'checkbox', id: 'm-recursive', checked: view.recursive, onchange: e => {
       view.recursive = e.target.checked;

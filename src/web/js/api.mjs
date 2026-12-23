@@ -3,7 +3,7 @@ export const state = {user: null, csrf: null, version: '', maxFiles: 50, setting
 let onUnauthorized = () => {};
 export const setUnauthorizedHandler = fn => { onUnauthorized = fn; };
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(message, status) {
     super(message);
     this.status = status;

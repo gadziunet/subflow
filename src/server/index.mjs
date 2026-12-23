@@ -6,7 +6,6 @@ import {createAuth} from './auth.mjs';
 import {createSettings} from './settings.mjs';
 import {createConnections} from './connections.mjs';
 import {createQueue} from './queue.mjs';
-import {createArchive} from './archive.mjs';
 import {createUsage} from './usage.mjs';
 import {createMedia} from './media/index.mjs';
 import {createGlossaries} from './glossaries.mjs';
@@ -38,7 +37,6 @@ const events = createEvents();
 const backup = createBackup(db, {config, settings, sealer, glossaries, log});
 const queue = createQueue(db, {config, sealer, settings, connections, usage, log, profiles, glossaries, memory, budget, events});
 const editor = createEditor(db, {queue, config});
-const archive = createArchive(db);
 let emby;
 const media = createMedia(db, {settings, connections, usage, queue, config, log, profiles, events, onWritten: (rootId, rel) => emby.afterWrite(rootId, rel)});
 emby = createEmby({settings, sealer, roots: () => media.roots(), log});
@@ -50,7 +48,7 @@ const seeded = connections.seedFromEnv(log);
 if (seeded) log(`Provider connections imported from env: ${seeded}`);
 
 const diagnostics = async () => ({ffmpeg: await ffmpegAvailable(), mediaRoots: media.roots().length, privateHosts: (process.env.ALLOW_PRIVATE_HOSTS || '').split(',').filter(Boolean).length});
-const router = createRoutes({db, config, auth, settings, connections, queue, archive, usage, media, glossaries, profiles, memory, editor, emby, budget, events, backup, diagnostics});
+const router = createRoutes({db, config, auth, settings, connections, queue, usage, media, glossaries, profiles, memory, editor, emby, budget, events, backup, diagnostics});
 queue.start(() => auth.owner()?.id);
 setInterval(() => auth.cleanup(), 60000).unref();
 

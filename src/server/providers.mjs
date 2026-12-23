@@ -186,7 +186,7 @@ function userPayload({items, context, source, target, glossary}) {
   return JSON.stringify(payload);
 }
 
-export function parseLlmJson(content) {
+function parseLlmJson(content) {
   const cleaned = String(content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
   let data;
   try {

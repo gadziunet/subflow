@@ -30,7 +30,7 @@ export async function ffmpegAvailable() {
   return available;
 }
 
-export function normalizeLang(code) {
+function normalizeLang(code) {
   const c = String(code || '').toLowerCase();
   if (!c || c === 'und' || c === 'unk' || c === 'mis' || c === 'zxx') return null;
   const map = {eng: 'en', en: 'en', pol: 'pl', pl: 'pl', ger: 'de', deu: 'de', fre: 'fr', fra: 'fr', spa: 'es', ita: 'it', por: 'pt',

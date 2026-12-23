@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {translateFile, parse, outputName} from '../src/server/subtitles.mjs';
+import {parse, outputName} from '../src/server/subtitles.mjs';
+import {translateFile} from './helpers/translate-file.mjs';
 
 const upper = async items => items.map(x => x.replace(/<x\d+\/>|[^<]+/g, m => (m.startsWith('<x') ? m : m.toUpperCase())));
 

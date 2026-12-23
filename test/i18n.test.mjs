@@ -28,7 +28,7 @@ const dynamic = {
   'usage.col.': ['provider', 'calls', 'chars', 'input', 'output', 'reasoning', 'cost'],
   'prices.col.': ['provider', 'model', 'price', 'updated', 'actions'],
   'state.': ['queued', 'running', 'completed', 'failed', 'cancelled'],
-  'settings.tab.': ['general', 'providers', 'profiles', 'engine', 'emby', 'limits', 'budget', 'backup', 'security', 'archive', 'about'],
+  'settings.tab.': ['general', 'providers', 'profiles', 'engine', 'emby', 'limits', 'budget', 'backup', 'security', 'about'],
   'budget.left.': ['day', 'month'],
   'budget.paused.': ['job', 'day', 'month', 'unknown_price', 'currency'],
   'overview.noBudget.': ['day', 'month', 'job'],

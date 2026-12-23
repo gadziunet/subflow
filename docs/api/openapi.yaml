@@ -1112,46 +1112,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Object'
         default: {$ref: '#/components/responses/Error'}
-  /api/archive:
-    get:
-      tags: [Dane 1.x]
-      summary: "Zarchiwizowane konta z wersji 1.x"
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Object'
-        default: {$ref: '#/components/responses/Error'}
-  /api/archive/{id}/import:
-    parameters:
-      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
-    post:
-      tags: [Dane 1.x]
-      summary: "Przeniesienie zadań konta do właściciela"
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Object'
-        default: {$ref: '#/components/responses/Error'}
-  /api/archive/{id}:
-    parameters:
-      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]+$'}}
-    delete:
-      tags: [Dane 1.x]
-      summary: "Usunięcie konta i jego zadań"
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Object'
-        default: {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: sf}

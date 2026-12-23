@@ -44,7 +44,7 @@ function cleanHtml(text, kind) {
   return text.replace(/<[^>]*>/g, tag => (allowed.test(tag) ? tag : '')).replace(/\{\\[^}]*\}/g, '');
 }
 
-export function toCues(text, ext) {
+function toCues(text, ext) {
   const parsed = parse(text, ext);
   const kind = extKind(ext);
   let lost = false;
@@ -72,7 +72,7 @@ export function toCues(text, ext) {
   return {cues, lost};
 }
 
-export function fromCues(cues, kind) {
+function fromCues(cues, kind) {
   if (kind === 'ass') {
     const head = '[Script Info]\nScriptType: v4.00+\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\n' +
       'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n' +

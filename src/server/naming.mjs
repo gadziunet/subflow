@@ -1,9 +1,9 @@
 const LANG_SUFFIX = /[._-](en|eng|english|pl|pol|polish|polski|de|ger|deu|fr|fre|fra|es|spa|it|ita|pt|por|ru|rus|ja|jpn|ko|kor|zh|chi|zho|th|tha|vi|vie|uk|ukr|tr|tur)$/i;
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 const VARS = ['name', 'lang', 'source', 'engine'];
-export const FORMATS = ['keep', 'srt', 'ass', 'vtt'];
+const FORMATS = ['keep', 'srt', 'ass', 'vtt'];
 
-export function stripLang(stem) {
+function stripLang(stem) {
   return stem.replace(LANG_SUFFIX, '');
 }
 

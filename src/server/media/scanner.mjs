@@ -26,7 +26,7 @@ export function decodeSubtitle(bytes, fallback) {
   }
 }
 
-export function sidecarTokens(videoBase, subName) {
+function sidecarTokens(videoBase, subName) {
   const stem = subName.slice(0, -extname(subName).length);
   if (stem === videoBase) return [];
   if (!stem.startsWith(videoBase)) return null;
@@ -110,10 +110,6 @@ export function createScanner(db, {roots, probe, ffmpegReady, settings, maxFiles
 
   async function collect(r, paths, recursive, warnings) {
     const dirs = new Map();
-    const addFile = (dirRel, file) => {
-      if (!dirs.has(dirRel)) dirs.set(dirRel, {files: [], onlyVideos: null});
-      dirs.get(dirRel).files.push(file);
-    };
     let count = 0;
     async function walk(rel, depth) {
       const listing = await listDir(r, rel);

@@ -1,5 +1,5 @@
 import {api, state, loadSession, setUnauthorizedHandler} from './api.mjs';
-import {h, clear, fill} from './dom.mjs';
+import {h, fill} from './dom.mjs';
 import {t, setLanguage, errorText} from './i18n.mjs';
 import * as translateView from './views/translate.mjs';
 import * as historyView from './views/history.mjs';
@@ -18,7 +18,7 @@ let cleanup = null;
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
-export function applyPreferences() {
+function applyPreferences() {
   const s = state.settings || {language: 'pl', theme: 'system'};
   setLanguage(s.language);
   const dark = s.theme === 'dark' || (s.theme === 'system' && darkQuery.matches);

@@ -4,7 +4,7 @@ import {t, errorText, languageName, language, LANGUAGE_CODES} from '../i18n.mjs'
 import {ENCODINGS, download, decode} from '../files.mjs';
 import {namingControls} from '../naming.mjs';
 
-const TABS = ['general', 'providers', 'profiles', 'engine', 'emby', 'limits', 'budget', 'backup', 'security', 'archive', 'about'];
+const TABS = ['general', 'providers', 'profiles', 'engine', 'emby', 'limits', 'budget', 'backup', 'security', 'about'];
 
 function statusLine() {
   return h('p', {class: 'status', role: 'status', 'aria-live': 'polite'});
@@ -422,7 +422,7 @@ async function backupTab(panel) {
     h('p', {class: 'muted'}, t('backup.dbIntro')),
     h('div', {class: 'actions'}, h('button', {class: 'primary', id: 'bk-create', onclick: () => save(status, async () => { await api('POST', '/api/backup', {}); await reload(); }, t('backup.created'))}, t('backup.create'))),
     list.length ? h('div', {class: 'table-wrap'}, h('table', {},
-      h('thead', {}, h('tr', {}, h('th', {scope: 'col'}, t('backup.file')), h('th', {scope: 'col'}, t('backup.date')), h('th', {scope: 'col'}, t('backup.size')), h('th', {scope: 'col'}, h('span', {class: 'visually-hidden'}, t('archive.actions'))))),
+      h('thead', {}, h('tr', {}, h('th', {scope: 'col'}, t('backup.file')), h('th', {scope: 'col'}, t('backup.date')), h('th', {scope: 'col'}, t('backup.size')), h('th', {scope: 'col'}, h('span', {class: 'visually-hidden'}, t('backup.actions'))))),
       h('tbody', {}, list.map(b => h('tr', {},
         h('td', {}, b.name), h('td', {}, new Date(b.created).toLocaleString(language() === 'en' ? 'en-GB' : 'pl-PL')), h('td', {}, `${formatNumber(Math.ceil(b.size / 1024), language())} KB`),
         h('td', {}, h('a', {class: 'button', href: '/api/backup/file?name=' + encodeURIComponent(b.name), download: b.name}, t('common.download')))))))) : h('p', {class: 'muted'}, t('backup.none')),
@@ -481,43 +481,12 @@ function securityTab(panel) {
     h('pre', {class: 'changelog'}, 'ALLOW_PRIVATE_HOSTS=192.168.1.20,ollama'));
 }
 
-async function archiveTab(panel) {
-  const users = await api('GET', '/api/archive');
-  const status = statusLine();
-  panel.append(h('p', {class: 'muted'}, t('archive.intro')));
-  if (!users.length) {
-    panel.append(h('p', {}, t('archive.empty')));
-    return;
-  }
-  const reload = async () => {
-    clear(panel);
-    await archiveTab(panel);
-  };
-  panel.append(h('table', {},
-    h('thead', {}, h('tr', {}, h('th', {}, t('archive.account')), h('th', {}, t('archive.jobs')), h('th', {}, t('archive.files')), h('th', {}, h('span', {class: 'visually-hidden'}, t('archive.actions'))))),
-    h('tbody', {}, users.map(u => h('tr', {},
-      h('td', {}, u.name), h('td', {}, u.jobs), h('td', {}, u.files),
-      h('td', {class: 'actions'},
-        h('button', {onclick: () => save(status, async () => {
-          await api('POST', `/api/archive/${u.id}/import`, {});
-          await reload();
-        })}, t('archive.import')),
-        h('button', {class: 'danger', onclick: () => {
-          if (!confirm(t('archive.confirmDelete', {name: u.name}))) return;
-          save(status, async () => {
-            await api('DELETE', '/api/archive/' + u.id);
-            await reload();
-          });
-        }}, t('common.delete'))))))),
-  status);
-}
-
 async function aboutTab(panel) {
   const data = await api('GET', '/api/changelog');
   panel.append(h('p', {}, `SubFlow ${state.version}`), h('h3', {}, t('about.changelog')), h('pre', {class: 'changelog'}, data.text));
 }
 
-const renderers = {general: generalTab, providers: providersTab, profiles: profilesTab, engine: engineTab, emby: embyTab, limits: limitsTab, budget: budgetTab, backup: backupTab, security: securityTab, archive: archiveTab, about: aboutTab};
+const renderers = {general: generalTab, providers: providersTab, profiles: profilesTab, engine: engineTab, emby: embyTab, limits: limitsTab, budget: budgetTab, backup: backupTab, security: securityTab, about: aboutTab};
 
 export function render(container, ctx) {
   const tab = TABS.includes(ctx.rest[0]) ? ctx.rest[0] : 'general';

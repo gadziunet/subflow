@@ -4,7 +4,7 @@
 
 Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę: Scaleway AI, OpenAI, dowolne API zgodne z OpenAI (np. Ollama), Gemini, DeepL, Google Cloud Translation albo własny LibreTranslate. Aplikacja do samodzielnego hostowania, dla jednego właściciela, z własnymi kluczami API.
 
-> **Status: 2.0.0-beta.2.** Wersja testowa (gałąź `v2`). Stabilna wersja to 1.0.7 na gałęzi `main`. Raport bety i znane ograniczenia: `docs/v2/etap-5-raport.md`. Licencja MIT.
+> **Status: 2.0.0-beta.2.** Wersja testowa (gałąź `main`). Ostatnia stabilna wersja to 1.0.7 (tag `1.0.7`). Raport bety i znane ograniczenia: `docs/v2/etap-5-raport.md`. Licencja MIT.
 
 ## Co działa
 
@@ -119,7 +119,7 @@ Deweloperzy pracujący na lokalnym kodzie: po `git pull` uruchom `docker compose
    - zapisuje kopię bazy jako `/data/backup/subflow-v1-RRRRMMDD-GGMMSS.sqlite`,
    - robi migrację w jednej transakcji (przy błędzie nic nie zostaje zmienione),
    - konto admina staje się właścicielem, wszyscy są wylogowani,
-   - konta innych użytkowników trafiają do **Ustawienia → Dane z 1.x**, skąd przenosisz ich zadania do swojej historii albo je usuwasz. Nic nie jest usuwane automatycznie,
+   - konta innych użytkowników i ich zadania zostają w bazie, ale nie są dostępne w panelu. Nic nie jest usuwane automatycznie,
    - klucze API z `.env` stają się dostawcami w panelu.
 
 ### Powrót do 1.x

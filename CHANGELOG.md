@@ -1,6 +1,9 @@
 # Changelog
 
 ## [2.0.0-beta.2]
+- Foldery: przycisk „Zaznacz wszystko”, a okno „Odcinki” pokazuje tylko zaznaczone pozycje; zaznaczenie zostaje po skanowaniu
+- Usunięta zakładka Ustawienia → „Dane z 1.x” i jej API; dane innych kont z 1.x zostają w bazie
+- Porządki w kodzie: usunięte nieużywane funkcje, teksty i style
 - Naprawa błędu „Tłumaczenie zmieniło znaczniki formatowania”: każdy przetłumaczony dialog jest od razu sprawdzany, czy po złożeniu pliku da te same znaczniki (kolejność, początek i koniec linii, przypadkowe `<...>`, `{...}`, `\N`, pusta linia). Błędny dialog jest tłumaczony ponownie, a nie psuje całego pliku
 - Ponowienie zadania, które wcześniej padło na tym błędzie, tłumaczy ponownie tylko błędne dialogi; poprawne zapisane partie zostają
 - Status odcinka jest odświeżany przed oznaczeniem pliku jako zapisanego

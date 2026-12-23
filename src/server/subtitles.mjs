@@ -105,7 +105,7 @@ export function parse(source, ext) {
   return {lines, units, ext};
 }
 
-export function normalizeTranslation(text) {
+function normalizeTranslation(text) {
   return String(text)
     .replace(/<x(\d+)>\s*<\/x\1>/g, '<x$1/>')
     .replace(/<x(\d+)\s*\/>/g, '<x$1/>')
@@ -175,18 +175,6 @@ export function fragmentsOf(unit) {
 export function joinFragments(unit, parts) {
   let i = 0;
   return unit.text.split(/(<x\d+\/>)/).map(part => (/^<x\d+\/>$/.test(part) ? part : parts[i++])).join('');
-}
-
-export async function translateFile(text, ext, translateTexts) {
-  const parsed = parse(text, ext);
-  const out = await translateTexts(parsed.units.map(u => u.text));
-  const map = new Map();
-  parsed.units.forEach((u, i) => {
-    const ok = checkTranslation(u, out[i]);
-    if (ok === null) throw Error('Invalid translation for ' + u.id);
-    map.set(u.id, ok);
-  });
-  return rebuild(parsed, map);
 }
 
 const LANG_SUFFIX = /[._-](en|eng|english|pl|pol|polish|polski|de|ger|deu|fr|fre|fra|es|spa|it|ita|pt|por|ru|rus|ja|jpn|ko|kor|zh|chi|zho|th|tha|vi|vie|uk|ukr|tr|tur)$/i;

@@ -5,7 +5,6 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {migrate, schemaVersion} from '../src/server/db.mjs';
-import {createArchive} from '../src/server/archive.mjs';
 import {migrations as ALL} from '../src/server/migrations.mjs';
 
 const LATEST = ALL.at(-1).version;
@@ -63,11 +62,7 @@ test('Migracja 1.x -> 2.0: kopia, właściciel, archiwum, stany, zużycie', asyn
   const again = migrate(db, dir, () => {});
   assert.equal(again.backup, null, 'second start does nothing');
 
-  const archive = createArchive(db);
-  assert.deepEqual(archive.list().map(x => ({...x})), [{id: 'b1', name: 'bob', jobs: 1, files: 1}]);
-  assert.equal(archive.importJobs('a1', 'b1'), 1);
-  assert.equal(db.prepare("SELECT uid FROM jobs WHERE id='j2'").get().uid, 'a1');
-  assert.equal(archive.list().length, 0);
+  assert.equal(db.prepare("SELECT uid FROM jobs WHERE id='j2'").get().uid, 'b1', 'other accounts keep their data');
   db.close();
 
   const backups = await readdir(join(dir, 'backup'));

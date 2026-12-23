@@ -5,7 +5,7 @@ import {providerTypes, testConnection, translateBatch, ProviderError, PARAMS, DE
 import {makeName, normalizeNaming} from './naming.mjs';
 import {schemaVersion} from './db.mjs';
 
-export function createRoutes({db, config, auth, settings, connections, queue, archive, usage, media, glossaries, profiles, memory, editor, emby, budget, events, backup, diagnostics = async () => ({})}) {
+export function createRoutes({db, config, auth, settings, connections, queue, usage, media, glossaries, profiles, memory, editor, emby, budget, events, backup, diagnostics = async () => ({})}) {
   const r = new Router();
   const open = {public: true};
 
@@ -246,10 +246,6 @@ export function createRoutes({db, config, auth, settings, connections, queue, ar
     const b = await readJson(req, 5 * 1024 * 1024);
     return backup.importConfig(b.config, {passphrase: b.passphrase});
   });
-
-  r.add('GET', '/api/archive', () => archive.list());
-  r.add('POST', '/api/archive/:id/import', ({session, params}) => ({moved: archive.importJobs(session.id, params.id)}));
-  r.add('DELETE', '/api/archive/:id', ({params}) => ({removed: archive.remove(params.id)}));
 
   return r;
 }

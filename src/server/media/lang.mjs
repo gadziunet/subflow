@@ -5,7 +5,7 @@ const EN_WORDS = new Set(('the and to of a you i it is that in me what this my w
   'he was know don\'t can all no so but there they get here she like about right now if her him go out one up how want ' +
   'think come gonna yeah well why when would will could did see let\'s okay oh really where who').split(' '));
 
-export const LANG_TOKENS = {
+const LANG_TOKENS = {
   en: 'en', eng: 'en', english: 'en', ang: 'en',
   pl: 'pl', pol: 'pl', polish: 'pl', polski: 'pl', plk: 'pl',
   de: 'de', ger: 'de', deu: 'de', german: 'de', fr: 'fr', fre: 'fr', fra: 'fr', french: 'fr', es: 'es', spa: 'es', spanish: 'es',
