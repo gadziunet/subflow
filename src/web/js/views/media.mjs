@@ -37,10 +37,16 @@ export function render(container) {
   const planBox = h('section', {class: 'panel', 'aria-labelledby': 'm-plan'});
   let roots = [];
   let items = [];
+  let unscanned = [];
+  let itemsRequest = 0;
   let stopScanWatch = null;
   let stopped = false;
 
   const fail = e => { status.textContent = errorText(e.message); };
+
+  function selectionChanged() {
+    Promise.all([loadBrowser(), loadItems()]).catch(fail);
+  }
 
   async function loadBrowser() {
     const data = await api('GET', `/api/media/browse?root=${encodeURIComponent(view.rootId)}&path=${encodeURIComponent(view.path)}`);
@@ -51,18 +57,19 @@ export function render(container) {
       const target = acc;
       crumbs.push(' / ', h('button', {class: 'link', onclick: () => go(target)}, part));
     }
+    const here = [...data.dirs, ...data.videos].map(x => x.rel);
     const rows = [];
     for (const d of data.dirs) {
       const box = h('input', {type: 'checkbox', checked: view.checked.has(d.rel), 'aria-label': t('media.select', {name: d.name}), onchange: e => {
         e.target.checked ? view.checked.add(d.rel) : view.checked.delete(d.rel);
-        loadBrowser().catch(fail);
+        selectionChanged();
       }});
       rows.push(h('tr', {}, h('td', {}, box), h('td', {}, h('button', {class: 'link folder', onclick: () => go(d.rel)}, '📁 ' + d.name)), h('td', {class: 'muted'}, summaryText(d.summary))));
     }
     for (const v of data.videos) {
       const box = h('input', {type: 'checkbox', checked: view.checked.has(v.rel), 'aria-label': t('media.select', {name: v.name}), onchange: e => {
         e.target.checked ? view.checked.add(v.rel) : view.checked.delete(v.rel);
-        loadBrowser().catch(fail);
+        selectionChanged();
       }});
       rows.push(h('tr', {}, h('td', {}, box), h('td', {}, v.name, v.changed ? h('small', {class: 'block warn'}, t('media.changed')) : null), h('td', {}, badge(v.status, v.processing))));
     }
@@ -72,15 +79,17 @@ export function render(container) {
     }});
     fill(browser,
       h('h2', {id: 'm-browse'}, t('media.folders')),
-      roots.length > 1 ? field(t('media.root'), select(roots.map(r => [r.id, r.name]), view.rootId, {onchange: e => { view.rootId = e.target.value; go(''); }})) : null,
+      roots.length > 1 ? field(t('media.root'), select(roots.map(r => [r.id, r.name]), view.rootId, {onchange: e => { view.rootId = e.target.value; view.checked.clear(); go(''); }})) : null,
       h('nav', {class: 'crumbs', 'aria-label': t('media.path')}, crumbs),
       h('p', {class: 'muted'}, summaryText(data.summary)),
+      rows.length ? h('div', {class: 'actions'},
+        h('button', {id: 'select-all', disabled: here.every(rel => view.checked.has(rel)), onclick: () => { here.forEach(rel => view.checked.add(rel)); selectionChanged(); }}, t('media.selectAll')),
+        view.checked.size ? h('span', {class: 'muted'}, t('media.selection', {n: view.checked.size})) : null) : null,
       rows.length ? h('div', {class: 'table-wrap'}, h('table', {class: 'media-table browse-table'}, h('tbody', {}, rows))) : h('p', {class: 'muted'}, t('media.empty')),
-      view.checked.size ? h('p', {class: 'muted'}, t('media.selection', {list: [...view.checked].join(', ')})) : null,
       h('div', {class: 'actions'},
         h('label', {class: 'check'}, recursive, t('media.recursive')),
         scanButton,
-        view.checked.size ? h('button', {onclick: () => { view.checked.clear(); loadBrowser().catch(fail); }}, t('media.clearSelection')) : null,
+        view.checked.size ? h('button', {onclick: () => { view.checked.clear(); selectionChanged(); }}, t('media.clearSelection')) : null,
         emby?.enabled ? h('button', {id: 'emby-refresh', onclick: async () => {
           try {
             const r = await api('POST', '/api/emby/refresh', {root: view.rootId, paths: [view.path || '.']});
@@ -112,7 +121,6 @@ export function render(container) {
       stopScanWatch?.();
       stopScanWatch = null;
       scanButton.disabled = false;
-      view.checked.clear();
       await loadBrowser();
       await loadItems();
     };
@@ -121,7 +129,18 @@ export function render(container) {
   }
 
   async function loadItems() {
-    items = await api('GET', `/api/media/items?root=${encodeURIComponent(view.rootId)}&path=${encodeURIComponent(view.path)}&recursive=${view.recursive ? 1 : 0}&filter=all`);
+    const request = ++itemsRequest;
+    const paths = [...view.checked];
+    const loaded = paths.length ? await api('POST', '/api/media/items', {root: view.rootId, paths, recursive: view.recursive})
+      : await api('GET', `/api/media/items?root=${encodeURIComponent(view.rootId)}&path=${encodeURIComponent(view.path)}&recursive=${view.recursive ? 1 : 0}&filter=all`);
+    if (request !== itemsRequest) return;
+    items = loaded;
+    const known = new Set();
+    for (const it of items) {
+      known.add(it.rel);
+      for (let dir = it.dir; dir; dir = dir.includes('/') ? dir.slice(0, dir.lastIndexOf('/')) : '') known.add(dir);
+    }
+    unscanned = items.length < 2000 ? paths.filter(p => !known.has(p)).sort() : [];
     for (const it of items) {
       if (!it.sourceCandidates.includes(view.picks.get(it.id))) {
         if (it.sourceId) view.picks.set(it.id, it.sourceId);
@@ -143,6 +162,8 @@ export function render(container) {
 
   function renderItems() {
     const counts = Object.fromEntries(FILTERS.map(f => [f, items.filter(it => matches(it, f)).length]));
+    counts.all += unscanned.length;
+    const total = counts.all;
     const chips = h('div', {class: 'chips', role: 'group', 'aria-label': t('media.filter')}, FILTERS.map(f =>
       h('button', {class: f === view.filter ? 'chip active' : 'chip', 'aria-pressed': f === view.filter ? 'true' : 'false', onclick: () => { view.filter = f; renderItems(); }},
         `${t('media.filter.' + f)} (${counts[f]})`)));
@@ -165,12 +186,18 @@ export function render(container) {
           it.probeError ? h('small', {class: 'block warn'}, t('media.probeError')) : null),
         h('td', {}, source));
     });
+    if (view.filter === 'all') {
+      for (const rel of unscanned) {
+        rows.push(h('tr', {}, h('td', {}), h('td', {}, h('strong', {}, rel.split('/').pop())), h('td', {}, badge('NOT_SCANNED')), h('td', {}), h('td', {})));
+      }
+    }
     const last = items.reduce((m, it) => Math.max(m, it.scanned || 0), 0);
     fill(results,
       h('h2', {id: 'm-items'}, t('media.items')),
+      view.checked.size ? h('p', {class: 'muted'}, t('media.onlySelected')) : null,
       items.length ? h('p', {class: 'muted'}, t('media.stale', {date: formatDate(last, language())})) : null,
-      items.length ? chips : null,
-      items.length ? h('div', {class: 'table-wrap'}, h('table', {class: 'media-table'},
+      total ? chips : null,
+      total ? h('div', {class: 'table-wrap'}, h('table', {class: 'media-table'},
         h('thead', {}, h('tr', {}, ['', 'media.col.name', 'media.col.status', 'media.col.tracks', 'media.col.source'].map(k => h('th', {scope: 'col'}, k ? t(k) : h('span', {class: 'visually-hidden'}, t('media.col.pick')))))),
         h('tbody', {}, rows))) : h('p', {class: 'muted'}, t('media.noItems')));
     renderPlanForm();

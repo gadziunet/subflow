@@ -7,6 +7,7 @@ import {parse} from '../subtitles.mjs';
 import {listDir, resolveSafe, readFileSafe, VIDEO_EXT, SUB_EXT} from './safe-fs.mjs';
 import {tokensInfo, detectLanguage} from './lang.mjs';
 
+export const MAX_SELECTED = 2000;
 export const STATUSES = ['NOT_SCANNED', 'HAS_TARGET', 'TARGET_FORCED_ONLY', 'MISSING_TARGET', 'NO_SOURCE', 'UNKNOWN', 'INVALID'];
 
 export function decodeSubtitle(bytes, fallback) {
@@ -231,7 +232,7 @@ export function createScanner(db, {roots, probe, ffmpegReady, settings, maxFiles
 
   function start(rootId, paths, recursive) {
     const r = root(rootId);
-    if (!Array.isArray(paths) || !paths.length || paths.length > 500) throw fail(400, 'Choose folders to scan');
+    if (!Array.isArray(paths) || !paths.length || paths.length > MAX_SELECTED) throw fail(400, 'Choose folders to scan');
     const clean = paths.map(p => (typeof p === 'string' ? p : '')).map(p => p.replace(/^\/+/, ''));
     if (current) throw fail(409, 'A scan is already running');
     const id = newId();

@@ -320,7 +320,9 @@ export default {
   'history.write.error': "not saved next to the video — download the result",
   'history.write.pending': "save next to the video: {path}",
 
-  'media.selection': "Selected: {list}",
+  'media.selection': "Selected: {n}",
+  'media.selectAll': "Select all",
+  'media.onlySelected': "The list shows only what is selected in the “Browse” panel.",
   'media.clearSelection': "Clear selection",
 
   'nav.editor': "Editor",

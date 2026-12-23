@@ -120,8 +120,12 @@ export function createRoutes({db, config, auth, settings, connections, queue, ar
     const q = new URL(req.url, 'http://x').searchParams;
     return media.items(q.get('root') || '', q.get('path') || '', q.get('recursive') === '1', q.get('filter') || 'all');
   });
+  r.add('POST', '/api/media/items', async ({req}) => {
+    const b = await readJson(req, 1024 * 1024);
+    return media.selectedItems(b.root, b.paths, !!b.recursive);
+  });
   r.add('POST', '/api/media/scans', async ({req, res}) => {
-    const b = await readJson(req, 65536);
+    const b = await readJson(req, 1024 * 1024);
     res.statusCode = 201;
     return media.scan(b.root, b.paths, !!b.recursive);
   });

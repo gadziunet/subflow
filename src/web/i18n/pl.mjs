@@ -320,7 +320,9 @@ export default {
   'history.write.error': "nie zapisano obok filmu — pobierz wynik",
   'history.write.pending': "zapis obok filmu: {path}",
 
-  'media.selection': "Zaznaczone: {list}",
+  'media.selection': "Zaznaczone: {n}",
+  'media.selectAll': "Zaznacz wszystko",
+  'media.onlySelected': "Lista zawiera tylko pozycje zaznaczone w oknie „Przeglądaj”.",
   'media.clearSelection': "Wyczyść zaznaczenie",
 
   'nav.editor': "Edytor",

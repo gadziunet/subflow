@@ -596,6 +596,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/Object'
         default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Foldery]
+      summary: "Filmy z wynikami skanu dla zaznaczonych folderów i plików"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                root: {type: string}
+                paths: {type: array}
+                recursive: {type: boolean}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Object'
+        default: {$ref: '#/components/responses/Error'}
   /api/media/scans:
     post:
       tags: [Foldery]

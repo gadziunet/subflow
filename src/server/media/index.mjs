@@ -7,7 +7,7 @@ import {makeName, normalizeNaming} from '../naming.mjs';
 import {providerTypes} from '../providers.mjs';
 import {parseRoots, defaultRoots, listDir, resolveSafe, readFileSafe, writeNoOverwrite, cleanRel, validTargetName} from './safe-fs.mjs';
 import {probe, extract, ffmpegAvailable} from './ffmpeg.mjs';
-import {createScanner, decodeSubtitle, bestSource, trackFromRow, STATUSES} from './scanner.mjs';
+import {createScanner, decodeSubtitle, bestSource, trackFromRow, STATUSES, MAX_SELECTED} from './scanner.mjs';
 
 const FILTERS = {
   all: null,
@@ -97,6 +97,20 @@ export function createMedia(db, {env = process.env, settings, connections, usage
     const rows = db.prepare(`SELECT * FROM media_items WHERE root_id=? AND (dir=? ${recursive ? "OR ?='' OR substr(dir,1,length(?)+1)=?||'/'" : ''})
       ORDER BY rel_path LIMIT 2000`).all(...(recursive ? [r.id, clean, clean, clean, clean] : [r.id, clean]))
       .filter(i => !statuses || statuses.includes(i.status));
+    return itemViews(r, rows);
+  }
+
+  async function selectedItems(rootId, paths, recursive) {
+    const r = root(rootId);
+    if (!Array.isArray(paths) || paths.length > MAX_SELECTED) throw fail(400, 'Invalid path');
+    const clean = JSON.stringify(paths.map(p => cleanRel(p)));
+    const rows = db.prepare(`SELECT * FROM media_items AS m WHERE root_id=? AND EXISTS (SELECT 1 FROM json_each(?) AS p
+        WHERE m.rel_path=p.value OR m.dir=p.value ${recursive ? "OR p.value='' OR substr(m.dir,1,length(p.value)+1)=p.value||'/'" : ''})
+      ORDER BY rel_path LIMIT 2000`).all(r.id, clean);
+    return itemViews(r, rows);
+  }
+
+  async function itemViews(r, rows) {
     const processing = processingIds(rows.map(i => i.id));
     const trackRows = rows.length ? db.prepare(`SELECT * FROM subtitle_tracks WHERE item_id IN (${rows.map(() => '?').join(',')}) ORDER BY kind DESC, stream_index, rel_path`)
       .all(...rows.map(i => i.id)) : [];
@@ -289,7 +303,7 @@ export function createMedia(db, {env = process.env, settings, connections, usage
 
   return {
     roots: () => roots.map(r => ({id: r.id, name: r.name, summary: dirSummary(r.id, '')})),
-    browse, items, plan, confirm, afterComplete,
+    browse, items, selectedItems, plan, confirm, afterComplete,
     scan: (rootId, paths, recursive) => scanner.start(rootId, paths, recursive),
     scanStatus: id => scanner.scanStatus(id),
     scanner, statuses: STATUSES,

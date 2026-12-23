@@ -114,6 +114,11 @@ test('Foldery: dwa foldery -> skan -> filtr bez PL -> dry run -> tłumaczenie ->
     });
     const missing = (await call('GET', `/api/media/items?root=${rootId}&path=&recursive=1&filter=missing`)).body;
     assert.deepEqual(missing.map(i => i.name).sort(), ['Other.E01.mkv', 'Other.E02.mkv', 'Show.S01E01.mkv', 'Show.S01E07.mp4']);
+    const chosen = (paths, recursive) => call('POST', '/api/media/items', {root: rootId, paths, recursive});
+    assert.deepEqual((await chosen([lib.showA + '/Show.S01E02.mkv', lib.showB], false)).body.map(i => i.name), ['Show.S01E02.mkv', 'Other.E01.mkv', 'Other.E02.mkv']);
+    assert.equal((await chosen(['Show A'], false)).body.length, 0);
+    assert.equal((await chosen(['Show A', lib.showA], true)).body.length, 10, 'overlapping selection has no duplicates');
+    assert.equal((await chosen(['../outside'], true)).status, 400);
     const folder = (await call('GET', `/api/media/browse?root=${rootId}&path=Show%20A`)).body;
     assert.deepEqual([folder.dirs[0].summary.scanned, folder.dirs[0].summary.withTarget], [10, 3]);
 
