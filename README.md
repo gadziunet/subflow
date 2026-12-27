@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/banner.svg" alt="SubFlow 2.0 — tłumaczenie napisów na własnym serwerze" width="100%"></p>
+
 # SubFlow
 
 [English installation guide](docs/installation.md) · [Polska instrukcja instalacji](docs/instalacja.md) · [Docker Compose](docker-compose.yml)
