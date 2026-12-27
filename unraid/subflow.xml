@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>SubFlow</Name>
-  <Repository>ghcr.io/gadziunet/subflow:edge</Repository>
+  <Repository>ghcr.io/gadziunet/subflow:latest</Repository>
   <Registry>https://github.com/gadziunet/subflow/pkgs/container/subflow</Registry>
   <Network>bridge</Network>
   <MyIP/>
@@ -9,7 +9,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/gadziunet/subflow/issues</Support>
   <Project>https://github.com/gadziunet/subflow</Project>
-  <Overview>Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę (Scaleway AI, OpenAI, Gemini, DeepL, Google, Ollama, LibreTranslate) z własnymi kluczami API. Skan folderów z filmami, statusy polskich napisów, zapis napisów obok filmu bez nadpisywania. Wersja testowa 2.0 beta.&#xD;
+  <Overview>Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę (Scaleway AI, OpenAI, Gemini, DeepL, Google, Ollama, LibreTranslate) z własnymi kluczami API. Skan folderów z filmami, statusy polskich napisów, zapis napisów obok filmu bez nadpisywania.&#xD;
 &#xD;
 Przed pierwszym startem wpisz APP_SECRET (openssl rand -hex 32) i ADMIN_PASSWORD (min. 12 znaków). APP_SECRET nie zmieniaj po instalacji. Folder danych kontener przygotuje sam (właściciel PUID:PGID), potem aplikacja działa jako ten użytkownik, nie jako root.</Overview>
   <Category>MediaApp:Video Tools:Utilities</Category>

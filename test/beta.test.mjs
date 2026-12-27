@@ -406,7 +406,7 @@ test('OpenAPI opisuje każdą trasę API', async () => {
 test('Szablon Unraid: obraz, port, /data i tylko zmienne, które aplikacja czyta', async () => {
   const {readFileSync, readdirSync} = await import('node:fs');
   const xml = readFileSync(new URL('../unraid/subflow.xml', import.meta.url), 'utf8');
-  assert.match(xml, /<Repository>ghcr\.io\/gadziunet\/subflow:edge<\/Repository>/);
+  assert.match(xml, /<Repository>ghcr\.io\/gadziunet\/subflow:latest<\/Repository>/);
   assert.match(xml, /Target="8080"[^>]*Type="Port"/);
   assert.match(xml, /Target="\/data"[^>]*Type="Path"/);
   assert.match(xml, /--user 0:0 --read-only --tmpfs \/tmp:size=256m --cap-drop=ALL --cap-add=CHOWN --cap-add=SETUID --cap-add=SETGID --cap-add=DAC_READ_SEARCH --security-opt=no-new-privileges:true/);

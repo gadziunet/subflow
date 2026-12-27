@@ -1,6 +1,6 @@
 services:
   subflow:
-    image: ghcr.io/gadziunet/subflow:edge
+    image: ghcr.io/gadziunet/subflow:latest
     user: "${PUID:-1000}:${PGID:-1000}"
     restart: unless-stopped
     ports:

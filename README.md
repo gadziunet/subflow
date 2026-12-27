@@ -4,7 +4,7 @@
 
 Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę: Scaleway AI, OpenAI, dowolne API zgodne z OpenAI (np. Ollama), Gemini, DeepL, Google Cloud Translation albo własny LibreTranslate. Aplikacja do samodzielnego hostowania, dla jednego właściciela, z własnymi kluczami API.
 
-> **Status: 2.0.0-beta.2.** Wersja testowa (gałąź `main`). Ostatnia stabilna wersja to 1.0.7 (tag `1.0.7`). Raport bety i znane ograniczenia: `docs/v2/etap-5-raport.md`. Licencja MIT.
+> **Status: 2.0.0 — wersja stabilna.** Znane ograniczenia: `docs/v2/etap-5-raport.md`. Licencja MIT.
 
 ## Co działa
 
@@ -20,6 +20,7 @@ Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę: Scaleway AI
 - Zapis postępu po każdej partii, pauza i wznawianie, ponawianie tylko błędnych dialogów, kilka plików równolegle.
 - Parametry modelu i własny prompt w panelu, zakładka Silnik, płatny test próbki.
 - Wykorzystanie API: tokeny i szacowany koszt według Twojego cennika.
+- Prowadzenie krok po kroku: w Folderach (wybór folderów → skan → odcinki → ustawienia → podsumowanie z kosztem) i w Tłumaczeniu plików (pliki → ustawienia → podsumowanie i start) widać zawsze jeden etap, a płatne zapytania zaczynają się dopiero po potwierdzeniu na ostatnim.
 - Foldery z filmami: skan napisów osadzonych i obok pliku, statusy PL dla odcinków i folderów, dry run z wyceną, zapis napisów obok filmu bez nadpisywania czegokolwiek.
 - Edytor dialogów z wyszukiwaniem i zamianą, wersjami i walidacją; słowniki postaci i terminów z importem i eksportem CSV; profile tłumaczeń (z nazewnictwem i formatem); opcjonalna pamięć tłumaczeń.
 - Kopia zapasowa w panelu: kopia bazy do pobrania oraz eksport i import konfiguracji (klucze API opcjonalnie, zaszyfrowane Twoim hasłem).
@@ -30,7 +31,7 @@ Tłumaczenie napisów SRT, ASS, SSA i VTT przez wybranego dostawcę: Scaleway AI
 
 ## Instalacja (Docker Compose)
 
-**Kopiuj i wklej** gotowy [docker-compose.yml](docker-compose.yml) do edytora stacka (Portainer, Stackmoor, Docker Compose Manager). Plik używa publicznego obrazu `ghcr.io/gadziunet/subflow:edge`; nie trzeba pobierać kodu ani budować obrazu.
+**Kopiuj i wklej** gotowy [docker-compose.yml](docker-compose.yml) do edytora stacka (Portainer, Stackmoor, Docker Compose Manager). Plik używa publicznego obrazu `ghcr.io/gadziunet/subflow:latest` (najnowsze stabilne wydanie; `edge` to bieżąca wersja z `main`); nie trzeba pobierać kodu ani budować obrazu.
 
 Ustaw zmienne środowiskowe stacka albo lokalny `.env`:
 
@@ -155,7 +156,7 @@ Struktura: `src/server/` (API, baza, kolejka, dostawcy, parser), `src/web/` (int
 
 ## Obraz Docker i wydania
 
-GitHub Actions (`.github/workflows/docker.yml`) uruchamia testy, test Docker Compose (start, healthcheck, trwałość wolumenu, proces bez roota) i buduje obraz `ghcr.io/gadziunet/subflow` dla `linux/amd64` i `linux/arm64`: push do `main` daje tag `edge`, tag `x.y.z` (lub `vx.y.z`) tag `x.y.z` i wydanie na GitHubie z opisem z `CHANGELOG.md` oraz archiwum ZIP z kodem. Wersje z myślnikiem (np. `2.0.0-beta.1`) są oznaczane jako przedpremierowe. Przed wydaniem podbij wersję w `package.json` — Actions sprawdzi zgodność z tagiem.
+GitHub Actions (`.github/workflows/docker.yml`) uruchamia testy, test Docker Compose (start, healthcheck, trwałość wolumenu, proces bez roota) i buduje obraz `ghcr.io/gadziunet/subflow` dla `linux/amd64` i `linux/arm64`: push do `main` daje tag `edge`, tag `x.y.z` (lub `vx.y.z`) tagi `x.y.z` i `latest` oraz wydanie na GitHubie z opisem z `CHANGELOG.md` oraz archiwum ZIP z kodem. Wersje z myślnikiem (np. `2.0.0-beta.1`) są oznaczane jako przedpremierowe i nie zmieniają tagu `latest`. Przed wydaniem podbij wersję w `package.json` — Actions sprawdzi zgodność z tagiem.
 
 Dokumentacja API: [`docs/api/openapi.yaml`](docs/api/openapi.yaml). Zgłaszanie problemów bezpieczeństwa: [`SECURITY.md`](SECURITY.md).
 

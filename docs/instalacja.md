@@ -2,7 +2,7 @@
 
 [English installation guide](installation.md) · [docker-compose.yml](../docker-compose.yml)
 
-SubFlow 2.0 to wersja beta. Gotowy publiczny obraz `ghcr.io/gadziunet/subflow:edge` pozwala zainstalować aplikację bez klonowania repozytorium i budowania obrazu.
+SubFlow 2.0 to wersja stabilna. Gotowy publiczny obraz `ghcr.io/gadziunet/subflow:latest` (najnowsze stabilne wydanie) pozwala zainstalować aplikację bez klonowania repozytorium i budowania obrazu.
 
 ## Szybka instalacja — kopiuj i wklej
 
@@ -85,7 +85,7 @@ Nie potrzebujesz repozytorium Git, kontekstu budowania ani pliku `.env` w konten
 
 ### Szablon (zalecane)
 
-W repozytorium jest szablon `unraid/subflow.xml` z obrazem `ghcr.io/gadziunet/subflow:edge` i tymi samymi zabezpieczeniami co w compose (system plików tylko do odczytu, `no-new-privileges`, limity pamięci i procesów).
+W repozytorium jest szablon `unraid/subflow.xml` z obrazem `ghcr.io/gadziunet/subflow:latest` i tymi samymi zabezpieczeniami co w compose (system plików tylko do odczytu, `no-new-privileges`, limity pamięci i procesów).
 
 Folderu danych nie trzeba przygotowywać. Kontener startuje jako root tylko na chwilę: nadaje folderowi `/data` właściciela `PUID:PGID` (domyślnie `99:100`, nobody:users), a potem uruchamia aplikację już jako ten użytkownik. Ma do tego tylko uprawnienia `CHOWN`, `SETUID`, `SETGID` i `DAC_READ_SEARCH`; po zmianie użytkownika aplikacja nie ma żadnych. Foldery z filmami nie są zmieniane. `PUID=0` jest odrzucane.
 

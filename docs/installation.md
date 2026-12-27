@@ -2,7 +2,7 @@
 
 [Polska instrukcja](instalacja.md) · [docker-compose.yml](../docker-compose.yml)
 
-SubFlow 2.0 is a **beta**. Use the published image `ghcr.io/gadziunet/subflow:edge` to install it without cloning the repository or building an image. The stable 1.0.7 release uses a different data layout; back up your data and read the upgrade instructions in the [README](../README.md#aktualizacja-z-1x) before switching from 1.x.
+SubFlow 2.0 is the stable release. Use the published image `ghcr.io/gadziunet/subflow:latest` (the latest stable release) to install it without cloning the repository or building an image. Version 1.x uses a different data layout; back up your data and read the upgrade instructions in the [README](../README.md#aktualizacja-z-1x) before switching from 1.x.
 
 ## Quick install — copy and paste
 
@@ -92,7 +92,7 @@ No Git checkout, build context or container-side `.env` file is needed. The Comp
 
 ### Template (recommended)
 
-The repository includes [unraid/subflow.xml](../unraid/subflow.xml), which uses `ghcr.io/gadziunet/subflow:edge` and the same hardening measures as Compose (read-only filesystem, no-new-privileges, memory and process limits).
+The repository includes [unraid/subflow.xml](../unraid/subflow.xml), which uses `ghcr.io/gadziunet/subflow:latest` and the same hardening measures as Compose (read-only filesystem, no-new-privileges, memory and process limits).
 
 You do not need to prepare the data directory yourself with the template. The container starts as root briefly to set ownership of `/data` to `PUID:PGID` (default `99:100`, nobody:users), then runs the application as that user. It uses only the required capabilities `CHOWN`, `SETUID`, `SETGID` and `DAC_READ_SEARCH` during that initialization. The application drops privileges, media directory ownership is not modified, and `PUID=0` is refused.
 
@@ -112,7 +112,7 @@ You do not need to prepare the data directory yourself with the template. The co
    - For several separate shares, use *Add another Path* to mount each share (e.g. `/mnt/user/anime` → `/anime`). Set `MEDIA_ROOTS` in advanced settings, for example `Multimedia=/media,Anime=/anime`.
 3. Click **Apply**, then open *WebUI* from the container menu.
 
-Saving subtitles beside films requires write access for `99:100`; verify the permissions of your Unraid shares. The template has not yet been tested on a real Unraid system in the documented beta testing.
+Saving subtitles beside films requires write access for `99:100`; verify the permissions of your Unraid shares.
 
 ### Docker Compose
 
@@ -183,7 +183,7 @@ Include Docker Compose service names such as `ollama` when needed. Restart the c
 
 ## SMB/NFS shares
 
-Mount the share on the host (through fstab, autofs, Synology or Unraid), then bind-mount the desired directory into the container. SubFlow does not store share credentials. Subtitle files are saved through a temporary file in the same directory and published without overwriting existing files; if hard links are unsupported, the application falls back to copying without overwriting. Writing to real SMB/NFS servers has not yet been tested as part of the beta.
+Mount the share on the host (through fstab, autofs, Synology or Unraid), then bind-mount the desired directory into the container. SubFlow does not store share credentials. Subtitle files are saved through a temporary file in the same directory and published without overwriting existing files; if hard links are unsupported, the application falls back to copying without overwriting. Writing to real SMB/NFS servers has not yet been tested.
 
 ## Building from source (developers only)
 

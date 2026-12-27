@@ -3,9 +3,12 @@ import {h, clear, fill, field, select} from '../dom.mjs';
 import {t, errorText, languageName, LANGUAGE_CODES} from '../i18n.mjs';
 import {decode, ENCODINGS, SUBTITLE_EXT} from '../files.mjs';
 import {namingControls} from '../naming.mjs';
+import {stepper, stepNav} from '../wizard.mjs';
 
 const MAX_BYTES = 500000;
-const draft = {files: [], connectionId: null, source: null, target: null, suffix: null, encoding: null, profileId: '', glossaryId: '', naming: null};
+// Step-by-step flow: 0 files, 1 settings, 2 summary and start, 3 added to the queue.
+const STEPS = ['translate.stepFiles', 'translate.stepSettings', 'translate.stepSummary'];
+const draft = {step: 0, queued: 0, files: [], connectionId: null, source: null, target: null, suffix: null, encoding: null, profileId: '', glossaryId: '', naming: null};
 
 export function render(container) {
   const s = state.settings;
@@ -19,6 +22,13 @@ export function render(container) {
   const list = h('ul', {class: 'file-list', 'aria-label': t('translate.files')});
   const providerBox = h('div');
   const startButton = h('button', {class: 'primary', id: 'start', type: 'button'}, t('translate.start'));
+  const toSettings = h('button', {class: 'primary', id: 'to-settings', type: 'button', onclick: () => goStep(1)}, t('translate.toSettings'));
+  const toSummary = h('button', {class: 'primary', id: 'to-summary', type: 'button', onclick: () => goStep(2)}, t('translate.toSummary'));
+  const fileCount = h('span', {class: 'muted'});
+  const outputs = h('ul', {class: 'file-list', 'aria-label': t('translate.outputName')});
+  const summary = h('ul');
+  const bar = h('div', {class: 'wizard-bar'});
+  const panel = h('section', {class: 'panel', 'aria-labelledby': 't-step'});
   const clearButton = h('button', {type: 'button', id: 'clear'}, t('translate.clear'));
   let connections = [];
   let busy = false;
@@ -44,13 +54,8 @@ export function render(container) {
   function update() {
     clear(list);
     for (const f of draft.files) {
-      const auto = names.get(f.name);
-      const out = h('input', {class: 'out-name', value: f.output ?? auto?.name ?? '', 'aria-label': t('translate.outputFor', {name: f.name}), disabled: busy,
-        onchange: e => { f.output = e.target.value.trim() && e.target.value.trim() !== auto?.name ? e.target.value.trim() : undefined; }});
       list.append(h('li', {class: 'file'},
-        h('div', {class: 'file-info'}, h('strong', {}, f.name), h('small', {class: 'muted'}, `${Math.ceil(f.size / 1024)} KB`),
-          h('label', {class: 'inline'}, h('span', {class: 'muted'}, t('translate.outputName')), out),
-          auto?.error && !f.output ? h('small', {class: 'error'}, errorText(auto.error)) : null),
+        h('div', {class: 'file-info'}, h('strong', {}, f.name), h('small', {class: 'muted'}, `${Math.ceil(f.size / 1024)} KB`)),
         h('button', {type: 'button', disabled: busy, 'aria-label': t('translate.removeFile', {name: f.name}), onclick: () => {
           draft.files = draft.files.filter(x => x !== f);
           naming.refresh();
@@ -58,8 +63,29 @@ export function render(container) {
         }}, t('common.remove'))));
     }
     if (!draft.files.length) list.append(h('li', {class: 'muted empty'}, t('translate.noFiles')));
-    startButton.disabled = busy || !draft.files.length || (!draft.connectionId && !draft.profileId);
-    clearButton.disabled = busy || !draft.files.length;
+    clear(outputs);
+    for (const f of draft.files) {
+      const auto = names.get(f.name);
+      const out = h('input', {class: 'out-name', value: f.output ?? auto?.name ?? '', 'aria-label': t('translate.outputFor', {name: f.name}), disabled: busy,
+        onchange: e => { f.output = e.target.value.trim() && e.target.value.trim() !== auto?.name ? e.target.value.trim() : undefined; }});
+      outputs.append(h('li', {class: 'file'},
+        h('div', {class: 'file-info'}, h('strong', {}, f.name),
+          h('label', {class: 'inline'}, h('span', {class: 'muted'}, t('translate.outputName')), out),
+          auto?.error && !f.output ? h('small', {class: 'error'}, errorText(auto.error)) : null)));
+    }
+    const conn = connections.find(c => c.id === draft.connectionId);
+    const profileName = draft.profileId ? profileBox.querySelector('#profile')?.selectedOptions[0]?.textContent : null;
+    fill(summary,
+      h('li', {}, t('translate.summaryFiles', {n: draft.files.length})),
+      profileName ? h('li', {}, t('translate.summaryProfile', {name: profileName})) : conn ? h('li', {}, t('translate.summaryEngine', {name: conn.model ? `${conn.name} · ${conn.model}` : conn.name})) : null,
+      h('li', {}, t('translate.summaryLangs', {source: languageName(draft.source), target: languageName(draft.target)})));
+    fileCount.textContent = t('translate.fileCount', {n: draft.files.length});
+    const ready = !!draft.files.length;
+    const engine = !!(draft.connectionId || draft.profileId);
+    toSettings.disabled = busy || !ready;
+    toSummary.disabled = busy || !ready || !engine;
+    startButton.disabled = busy || !ready || !engine;
+    clearButton.disabled = busy || !ready;
   }
 
   async function add(items) {
@@ -121,8 +147,13 @@ export function render(container) {
         naming: naming.get(),
         files: draft.files.map(({name, text, output}) => ({name, text, ...(output ? {output} : {})})),
       });
+      draft.queued = draft.files.length;
       draft.files = [];
-      location.hash = '#/queue';
+      draft.step = 3;
+      busy = false;
+      status.textContent = '';
+      show();
+      return;
     } catch (e) {
       status.textContent = errorText(e.message);
     } finally {
@@ -190,29 +221,53 @@ export function render(container) {
     update();
   }
 
-  fill(container,
-    h('h1', {}, t('translate.title')),
-    h('section', {class: 'panel', 'aria-labelledby': 'step1'},
-      h('h2', {id: 'step1'}, t('translate.step1')),
-      drop, fileInput,
-      h('div', {class: 'grid'}, field(t('translate.encoding'), encoding, t('translate.encodingHint'))),
-      list,
-      h('div', {class: 'actions'}, clearButton)),
-    h('section', {class: 'panel', 'aria-labelledby': 'step2'},
-      h('h2', {id: 'step2'}, t('translate.step2')),
-      profileBox,
-      h('div', {class: 'grid'},
-        providerBox,
-        field(t('translate.suffix'), suffix),
-        field(t('translate.source'), source),
-        field(t('translate.target'), target)),
-      naming.element,
-      h('p', {class: 'muted'}, t('translate.privacy'))),
-    h('section', {class: 'panel', 'aria-labelledby': 'step3'},
-      h('h2', {id: 'step3'}, t('translate.step3')),
-      h('div', {class: 'actions'}, startButton),
-      status));
+  const heading = (key, lead) => [h('h2', {id: 't-step', tabindex: '-1'}, t(key)), lead ? h('p', {class: 'muted step-lead'}, t(lead)) : null];
+  const settingsGrid = h('div', {class: 'grid'},
+    providerBox,
+    field(t('translate.suffix'), suffix),
+    field(t('translate.source'), source),
+    field(t('translate.target'), target));
 
+  function goStep(n) {
+    draft.step = n;
+    status.textContent = '';
+    show();
+    panel.querySelector('h2')?.focus();
+  }
+
+  function show() {
+    fill(bar, stepper(STEPS.map(k => t(k)), draft.step));
+    if (draft.step === 0) {
+      fill(panel, heading('translate.filesTitle', 'translate.filesLead'),
+        drop, fileInput,
+        h('div', {class: 'grid'}, field(t('translate.encoding'), encoding, t('translate.encodingHint'))),
+        list,
+        stepNav(null, fileCount, clearButton, toSettings));
+    } else if (draft.step === 1) {
+      fill(panel, heading('translate.settingsTitle', 'translate.settingsLead'),
+        profileBox, settingsGrid, naming.element,
+        h('p', {class: 'muted'}, t('translate.privacy')),
+        stepNav(() => goStep(0), toSummary));
+      naming.refresh();
+    } else if (draft.step === 2) {
+      fill(panel, heading('translate.summaryTitle', 'translate.summaryLead'),
+        summary, outputs,
+        h('p', {class: 'muted'}, t('translate.privacy')),
+        stepNav(() => goStep(1), startButton));
+      naming.refresh();
+    } else {
+      fill(panel, heading('wizard.queuedTitle'),
+        h('p', {}, t('wizard.queuedText', {n: draft.queued})),
+        stepNav(null,
+          h('button', {type: 'button', onclick: () => goStep(0)}, t('wizard.again')),
+          h('a', {class: 'button primary', href: '#/queue'}, t('wizard.toQueue'))));
+    }
+    update();
+  }
+
+  if (draft.step === 3 || (draft.step > 0 && !draft.files.length)) draft.step = 0;
+  fill(container, h('h1', {}, t('translate.title')), bar, status, panel);
+  show();
   update();
   loadProviders();
   loadProfiles().catch(e => { status.textContent = errorText(e.message); });

@@ -4,7 +4,7 @@
 
 Nie zgłaszaj podatności w publicznych zgłoszeniach (Issues). Użyj prywatnego zgłoszenia na GitHubie: zakładka **Security → Report a vulnerability** w repozytorium. Opisz wersję, konfigurację (bez kluczy i haseł) i kroki do odtworzenia. Projekt jest rozwijany hobbystycznie — odpowiedź może potrwać kilka dni.
 
-Wspierana jest najnowsza wersja z gałęzi `main` (2.0 beta) oraz ostatnie wydanie 1.x do czasu wydania stabilnej 2.0.
+Wspierana jest najnowsza wersja 2.x. Wersja 1.x nie jest już rozwijana.
 
 ## Model zagrożeń w skrócie
 
