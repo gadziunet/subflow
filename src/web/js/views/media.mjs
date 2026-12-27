@@ -8,7 +8,7 @@ import {stepper, stepNav} from '../wizard.mjs';
 // Step-by-step flow: 0 pick folders, 1 scan, 2 episodes, 3 settings, 4 summary (dry run), 5 added to the queue.
 const STEPS = ['media.stepPick', 'media.stepScan', 'media.stepItems', 'media.stepSettings', 'media.stepSummary'];
 const view = {
-  step: 0, rootId: null, path: '', active: null, checked: new Set(), scanned: false, recursive: true, filter: 'all',
+  step: 0, rootId: null, path: '', pickFilter: 'all', checked: new Set(), scanned: false, recursive: true, filter: 'all',
   picks: new Map(), touched: new Set(), suffix: null, target: null, connectionId: null, profileId: '', glossaryId: '', naming: null,
   plan: null, budget: null, queued: 0,
 };
@@ -39,7 +39,6 @@ function trackLabel(tr) {
 
 function resetFlow() {
   view.step = 0;
-  view.active = null;
   view.checked.clear();
   view.scanned = false;
   view.picks.clear();
@@ -80,10 +79,10 @@ export function render(container) {
     return showDone();
   }
 
-  // Step 1: browse and tick folders (or single films). Clicking a folder only offers "Browse folder".
+  // Step 1: browse and tick folders (or single films). Clicking a folder opens it; filters narrow the videos.
   async function showPick() {
     const data = await api('GET', `/api/media/browse?root=${encodeURIComponent(view.rootId)}&path=${encodeURIComponent(view.path)}`);
-    const go = rel => { view.path = rel; view.active = null; showPick().catch(fail); };
+    const go = rel => { view.path = rel; showPick().catch(fail); };
     const crumbs = [h('button', {type: 'button', class: 'link', onclick: () => go('')}, data.root.name)];
     let acc = '';
     for (const part of data.rel ? data.rel.split('/') : []) {
@@ -91,7 +90,15 @@ export function render(container) {
       const target = acc;
       crumbs.push(' / ', h('button', {type: 'button', class: 'link', onclick: () => go(target)}, part));
     }
-    const here = [...data.dirs, ...data.videos].map(x => x.rel);
+    // Filters for the videos in this folder (status from the last scan). With a filter on,
+    // only matching videos are listed, so "Select all" ticks exactly those.
+    const counts = Object.fromEntries(FILTERS.map(f => [f, data.videos.filter(v => matches(v, f)).length]));
+    const dirs = view.pickFilter === 'all' ? data.dirs : [];
+    const videos = data.videos.filter(v => matches(v, view.pickFilter));
+    const here = [...dirs, ...videos].map(x => x.rel);
+    const chips = data.videos.length ? h('div', {class: 'chips', role: 'group', 'aria-label': t('media.filter')}, FILTERS.map(f =>
+      h('button', {type: 'button', class: f === view.pickFilter ? 'chip active' : 'chip', 'aria-pressed': f === view.pickFilter ? 'true' : 'false', onclick: () => { view.pickFilter = f; showPick().catch(fail); }},
+        `${t('media.filter.' + f)} (${counts[f]})`))) : null;
     const tick = rel => e => {
       if (e.target.checked) view.checked.add(rel);
       else view.checked.delete(rel);
@@ -99,15 +106,14 @@ export function render(container) {
       showPick().catch(fail);
     };
     const rows = [];
-    for (const d of data.dirs) {
-      const active = view.active === d.rel;
-      rows.push(h('tr', {class: 'browse-row' + (active ? ' active' : '')},
+    for (const d of dirs) {
+      rows.push(h('tr', {class: 'browse-row'},
         h('td', {}, h('input', {type: 'checkbox', checked: view.checked.has(d.rel), 'aria-label': t('media.select', {name: d.name}), onchange: tick(d.rel)})),
-        h('td', {}, h('button', {type: 'button', class: 'folder-pick', 'aria-expanded': active ? 'true' : 'false', onclick: () => { view.active = active ? null : d.rel; showPick().catch(fail); }},
+        h('td', {}, h('button', {type: 'button', class: 'folder-pick', onclick: () => go(d.rel)},
           h('span', {}, '📁 ' + d.name), h('small', {}, summaryText(d.summary)))),
-        h('td', {}, active ? h('button', {type: 'button', class: 'browse-open', onclick: () => go(d.rel)}, t('media.browseFolder')) : null)));
+        h('td', {})));
     }
-    for (const v of data.videos) {
+    for (const v of videos) {
       rows.push(h('tr', {class: 'browse-row'},
         h('td', {}, h('input', {type: 'checkbox', checked: view.checked.has(v.rel), 'aria-label': t('media.select', {name: v.name}), onchange: tick(v.rel)})),
         h('td', {}, v.name, v.changed ? h('small', {class: 'block warn'}, t('media.changed')) : null),
@@ -119,9 +125,11 @@ export function render(container) {
       roots.length > 1 ? h('div', {class: 'grid'}, field(t('media.root'), select(roots.map(r => [r.id, r.name]), view.rootId, {onchange: e => { view.rootId = e.target.value; view.checked.clear(); view.scanned = false; go(''); }}))) : null,
       h('nav', {class: 'crumbs', 'aria-label': t('media.path')}, crumbs),
       h('p', {class: 'muted'}, summaryText(data.summary)),
+      chips,
       rows.length ? h('div', {class: 'actions'},
         h('button', {type: 'button', id: 'select-all', disabled: here.every(rel => view.checked.has(rel)), onclick: () => { here.forEach(rel => view.checked.add(rel)); view.scanned = false; showPick().catch(fail); }}, t('media.selectAll'))) : null,
-      rows.length ? h('div', {class: 'table-wrap'}, h('table', {class: 'media-table browse-table'}, h('tbody', {}, rows))) : h('p', {class: 'muted'}, t('media.empty')),
+      rows.length ? h('div', {class: 'table-wrap'}, h('table', {class: 'media-table browse-table'}, h('tbody', {}, rows)))
+        : h('p', {class: 'muted'}, t(view.pickFilter === 'all' ? 'media.empty' : 'media.noMatch')),
       stepNav(null,
         h('span', {class: 'muted'}, view.checked.size ? t('media.selection', {n: view.checked.size}) : t('media.nothingChecked')),
         view.checked.size ? h('button', {type: 'button', onclick: () => { view.checked.clear(); view.scanned = false; showPick().catch(fail); }}, t('media.clearSelection')) : null,

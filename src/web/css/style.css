@@ -222,7 +222,6 @@ p.warn, .warn { color: var(--warn); }
 .step-nav button, .step-nav .button { min-height: 44px; }
 .step-lead { margin: -8px 0 14px; }
 .browse-row td { vertical-align: middle; }
-.browse-row.active td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .browse-row td:last-child { text-align: right; white-space: nowrap; }
 button.folder-pick { display: flex; flex-direction: column; align-items: flex-start; width: 100%; background: none; border: 0; padding: 4px 0; text-align: left; color: var(--text); }
 button.folder-pick small { font-weight: 400; }
