@@ -8,7 +8,7 @@ import {stepper, stepNav} from '../wizard.mjs';
 // Step-by-step flow: 0 pick folders, 1 scan, 2 episodes, 3 settings, 4 summary (dry run), 5 added to the queue.
 const STEPS = ['media.stepPick', 'media.stepScan', 'media.stepItems', 'media.stepSettings', 'media.stepSummary'];
 const view = {
-  step: 0, rootId: null, path: '', pickFilter: 'all', checked: new Set(), scanned: false, recursive: true, filter: 'all',
+  step: 0, rootId: null, path: '', pickFilter: 'all', dirFilter: null, checked: new Set(), scanned: false, recursive: true, filter: 'all',
   picks: new Map(), touched: new Set(), suffix: null, target: null, connectionId: null, profileId: '', glossaryId: '', naming: null,
   plan: null, budget: null, queued: 0,
 };
@@ -222,17 +222,41 @@ export function render(container) {
     const next = h('button', {type: 'button', class: 'primary', id: 'to-settings', onclick: () => goStep(3)}, t('media.toSettings'));
     const count = h('span', {class: 'muted'});
     const refresh = () => {
-      const n = selectedItems().length;
-      count.textContent = t('media.pickedCount', {n});
+      const picked = selectedItems();
+      const n = picked.length;
+      count.textContent = view.dirFilter === null ? t('media.pickedCount', {n})
+        : t('media.pickedCountDir', {n, here: picked.filter(it => it.dir === view.dirFilter).length});
       next.disabled = !n;
     };
-    const counts = Object.fromEntries(FILTERS.map(f => [f, items.filter(it => matches(it, f)).length]));
-    counts.all += unscanned.length;
-    const total = counts.all;
+    // Subfolder filter: one button per folder that holds episodes, named relative to the
+    // folder all of them share (e.g. "2025", "2026"). Ticked episodes in other subfolders stay ticked.
+    const dirs = [...new Set(items.map(it => it.dir))].sort((a, b) => a.localeCompare(b));
+    const split = d => d ? d.split('/') : [];
+    let common = dirs.length ? split(dirs[0]) : [];
+    for (const d of dirs) {
+      const parts = split(d);
+      let i = 0;
+      while (i < common.length && i < parts.length && common[i] === parts[i]) i++;
+      common = common.slice(0, i);
+    }
+    const dirLabel = d => split(d).slice(common.length).join('/') || split(d).pop() || '/';
+    if (!dirs.includes(view.dirFilter)) view.dirFilter = null;
+    const inDir = items.filter(it => view.dirFilter === null || it.dir === view.dirFilter);
+    const dirChip = (d, label) => {
+      const list = d === null ? items : items.filter(it => it.dir === d);
+      const active = view.dirFilter === d;
+      return h('button', {type: 'button', class: active ? 'chip active' : 'chip', 'aria-pressed': active ? 'true' : 'false', onclick: () => { view.dirFilter = d; renderItems(); }},
+        t('media.dirCount', {name: label, with: list.filter(it => it.status === 'HAS_TARGET').length, total: list.length}));
+    };
+    const dirChips = dirs.length > 1 ? h('div', {class: 'chips', role: 'group', 'aria-label': t('media.dirFilter')},
+      dirChip(null, t('media.dirAll')), dirs.map(d => dirChip(d, dirLabel(d)))) : null;
+    const counts = Object.fromEntries(FILTERS.map(f => [f, inDir.filter(it => matches(it, f)).length]));
+    if (view.dirFilter === null) counts.all += unscanned.length;
+    const total = items.length + unscanned.length;
     const chips = h('div', {class: 'chips', role: 'group', 'aria-label': t('media.filter')}, FILTERS.map(f =>
       h('button', {type: 'button', class: f === view.filter ? 'chip active' : 'chip', 'aria-pressed': f === view.filter ? 'true' : 'false', onclick: () => { view.filter = f; renderItems(); }},
         `${t('media.filter.' + f)} (${counts[f]})`)));
-    const rows = items.filter(it => matches(it, view.filter)).map(it => {
+    const rows = inDir.filter(it => matches(it, view.filter)).map(it => {
       const candidates = it.tracks.filter(tr => it.sourceCandidates.includes(tr.id));
       const can = canTranslate(it);
       const on = h('input', {type: 'checkbox', disabled: !can, checked: !!(can && view.picks.get(it.id + ':on')), 'aria-label': t('media.select', {name: it.name}), onchange: e => {
@@ -250,7 +274,7 @@ export function render(container) {
           it.probeError ? h('small', {class: 'block warn'}, t('media.probeError')) : null),
         h('td', {}, source));
     });
-    if (view.filter === 'all') {
+    if (view.filter === 'all' && view.dirFilter === null) {
       for (const rel of unscanned) {
         rows.push(h('tr', {}, h('td', {}), h('td', {}, h('strong', {}, rel.split('/').pop())), h('td', {}, badge('NOT_SCANNED')), h('td', {}), h('td', {})));
       }
@@ -259,6 +283,7 @@ export function render(container) {
     fill(panel,
       heading('media.itemsTitle', 'media.itemsLead'),
       items.length ? h('p', {class: 'muted'}, t('media.stale', {date: formatDate(last, language())})) : null,
+      dirChips,
       total ? chips : null,
       total ? h('div', {class: 'table-wrap'}, h('table', {class: 'media-table'},
         h('thead', {}, h('tr', {}, ['', 'media.col.name', 'media.col.status', 'media.col.tracks', 'media.col.source'].map(k => h('th', {scope: 'col'}, k ? t(k) : h('span', {class: 'visually-hidden'}, t('media.col.pick')))))),

@@ -4,6 +4,7 @@
 - Wersja stabilna 2.0 (koniec bety)
 - Foldery prowadzą krok po kroku: wybór folderów → skanowanie → odcinki → ustawienia → podsumowanie z kosztem → dodano do kolejki. Na każdym etapie widać tylko jego zawartość, przycisk Wstecz i pasek etapów
 - Wybór folderów: kliknięcie folderu go otwiera; filtry (Bez PL, Z PL, Tylko forced, Niepewne, Brak źródła) pokazują tylko pasujące filmy, a „Zaznacz wszystko” zaznacza widoczne; „Dalej” działa dopiero po zaznaczeniu
+- Odcinki: filtr według podfolderu (np. „2025”, „2026”) z liczbą odcinków z PL; działa razem z filtrami statusów, a licznik pokazuje, ile zaznaczonych jest w oglądanym podfolderze
 - Tłumaczenie plików prowadzi krok po kroku: pliki → ustawienia → podsumowanie i start; nazwy plików wynikowych poprawia się na ostatnim etapie
 - Podgląd nazw nie zgłasza już fałszywego konfliktu, gdy odcinki o tej samej nazwie są w różnych folderach
 - Obraz Docker: stabilny tag `x.y.z` dostaje też tag `latest`; docker-compose.yml i szablon Unraid używają `latest` zamiast `edge`
