@@ -120,19 +120,23 @@ export function render(container) {
         h('td', {}, badge(v.status, v.processing))));
     }
     const next = h('button', {type: 'button', class: 'primary', id: 'to-scan', disabled: !view.checked.size, onclick: () => goStep(1)}, t('media.toScan'));
+    // "Select all" and "Clear selection" sit on the left, above and below the list.
+    const selectAll = () => { here.forEach(rel => view.checked.add(rel)); view.scanned = false; showPick().catch(fail); };
+    const clearAll = () => { view.checked.clear(); view.scanned = false; showPick().catch(fail); };
+    const selectionButtons = place => h('div', {class: 'actions selection-actions'},
+      h('button', {type: 'button', id: place === 'top' ? 'select-all' : 'select-all-bottom', disabled: !here.length || here.every(rel => view.checked.has(rel)), onclick: selectAll}, t('media.selectAll')),
+      h('button', {type: 'button', id: place === 'top' ? 'clear-selection' : 'clear-selection-bottom', disabled: !view.checked.size, onclick: clearAll}, t('media.clearSelection')));
     fill(panel,
       heading('media.pickTitle', 'media.pickLead'),
       roots.length > 1 ? h('div', {class: 'grid'}, field(t('media.root'), select(roots.map(r => [r.id, r.name]), view.rootId, {onchange: e => { view.rootId = e.target.value; view.checked.clear(); view.scanned = false; go(''); }}))) : null,
       h('nav', {class: 'crumbs', 'aria-label': t('media.path')}, crumbs),
       h('p', {class: 'muted'}, summaryText(data.summary)),
       chips,
-      rows.length ? h('div', {class: 'actions'},
-        h('button', {type: 'button', id: 'select-all', disabled: here.every(rel => view.checked.has(rel)), onclick: () => { here.forEach(rel => view.checked.add(rel)); view.scanned = false; showPick().catch(fail); }}, t('media.selectAll'))) : null,
+      rows.length ? selectionButtons('top') : null,
       rows.length ? h('div', {class: 'table-wrap'}, h('table', {class: 'media-table browse-table'}, h('tbody', {}, rows)))
         : h('p', {class: 'muted'}, t(view.pickFilter === 'all' ? 'media.empty' : 'media.noMatch')),
-      stepNav(null,
+      stepNav(rows.length ? selectionButtons('bottom') : null,
         h('span', {class: 'muted'}, view.checked.size ? t('media.selection', {n: view.checked.size}) : t('media.nothingChecked')),
-        view.checked.size ? h('button', {type: 'button', onclick: () => { view.checked.clear(); view.scanned = false; showPick().catch(fail); }}, t('media.clearSelection')) : null,
         emby?.enabled ? h('button', {type: 'button', id: 'emby-refresh', onclick: async () => {
           try {
             const r = await api('POST', '/api/emby/refresh', {root: view.rootId, paths: [view.path || '.']});

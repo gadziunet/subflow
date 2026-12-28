@@ -14,9 +14,11 @@ export function stepper(labels, current) {
   }));
 }
 
-// Bottom bar of a step: "Back" on the left, the main action (and extras) on the right.
-export function stepNav(back, ...right) {
+// Bottom bar of a step: "Back" (or other elements) on the left, the main action (and extras) on the right.
+// `left` is a function (shows the Back button), an element, or null.
+export function stepNav(left, ...right) {
+  const start = typeof left === 'function' ? h('button', {type: 'button', class: 'step-back', onclick: left}, t('wizard.back')) : left || h('span');
   return h('div', {class: 'step-nav'},
-    back ? h('button', {type: 'button', class: 'step-back', onclick: back}, t('wizard.back')) : h('span'),
+    start,
     h('div', {class: 'actions'}, right));
 }
